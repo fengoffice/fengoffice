@@ -438,7 +438,7 @@ Ext.grid.GridPanel.override({
 				id: 'cp_' + cps[i].id,
 				hidden: is_hidden,
 				header: cps[i].name,
-				align: cps[i].cp_type=='numeric' ? 'right' : 'left',
+				align: (cps[i].cp_type=='numeric' || cps[i].cp_type=='amount') ? 'right' : 'left',
 				dataIndex: 'cp_' + cps[i].id,
 				sortable: true,
 				renderer: 'string' //cps[i].cp_type=='image' ? 'string' : og.clean

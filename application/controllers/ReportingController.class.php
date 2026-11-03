@@ -699,7 +699,13 @@ class ReportingController extends ApplicationController {
 			foreach ($report_data as $k => &$v) {
 				$v = remove_scripts($v);
 			}
+			$report_data['name'] = trim((string) array_var($report_data, 'name'));
 			tpl_assign('report_data', $report_data);
+			if ($report_data['name'] == '') {
+				flash_error(lang('report name required'));
+				ajx_current("empty");
+				return;
+			}
 			$conditions = array_var($_POST, 'conditions');
 			if(!is_array($conditions)) {
 				$conditions = array();
@@ -760,6 +766,8 @@ class ReportingController extends ApplicationController {
 					} else {
 						$newReport->addToSharingTable();
 					}
+					
+					$newReport->saveApplicationLog(ApplicationLogs::ACTION_ADD);
 					
 					DB::commit();
 					flash_success(lang('custom report created'));
@@ -828,6 +836,13 @@ class ReportingController extends ApplicationController {
 				}
 				$member_ids = json_decode(array_var($_POST, 'members'));
 
+				$report_data['name'] = trim((string) array_var($report_data, 'name'));
+				if ($report_data['name'] == '') {
+					flash_error(lang('report name required'));
+					ajx_current("empty");
+					return;
+				}
+
 				if (Reports::nameExists(array_var($report_data, 'name'), $report_id)) {
 					flash_error(lang('report name already exists'));
 					ajx_current("empty");
@@ -835,6 +850,8 @@ class ReportingController extends ApplicationController {
 				}
 				
 				DB::beginWork();
+				// keep the report as it is now, to log what changes
+				$report->generateOldContentObjectData();
 				$report->setObjectName($report_data['name']);
 				$report->setDescription($report_data['description']);
 				$report->setReportObjectTypeId($report_data['report_object_type_id']);
@@ -880,6 +897,8 @@ class ReportingController extends ApplicationController {
 				if (!is_null($member_ids) && count($member_ids) > 0) {
 					$object_controller->add_to_members($report, $member_ids);
 				}
+				
+				$report->saveApplicationLog(ApplicationLogs::ACTION_EDIT);
 					
 				DB::commit();
 				flash_success(lang('custom report updated'));
@@ -1069,7 +1088,16 @@ class ReportingController extends ApplicationController {
 				}
 				$member_ids = json_decode(array_var($_POST, 'members'));
 
+				$report_data['name'] = trim((string) array_var($report_data, 'name'));
+				if ($report_data['name'] == '') {
+					flash_error(lang('report name required'));
+					ajx_current("empty");
+					return;
+				}
+
 				DB::beginWork();
+				// keep the report as it is now, to log what changes
+				$report->generateOldContentObjectData();
 				$report->setObjectName($report_data['name']);
 				$report->setDescription($report_data['description']);
 				$report->setIgnoreContext(array_var($report_data, 'ignore_context') == 'checked');
@@ -1079,6 +1107,8 @@ class ReportingController extends ApplicationController {
 				if (!is_null($member_ids)) {
 					$object_controller->add_to_members($report, $member_ids);
 				}
+
+				$report->saveApplicationLog(ApplicationLogs::ACTION_EDIT);
 
 				DB::commit();
 				flash_success(lang('custom report updated'));
@@ -1782,6 +1812,8 @@ class ReportingController extends ApplicationController {
 
 		try{
 			DB::beginWork();
+			// logged before deleting, the log keeps the name of the report
+			$report->saveApplicationLog(ApplicationLogs::ACTION_DELETE);
 			$report->delete();
 			DB::commit();
 			ajx_current("reload");

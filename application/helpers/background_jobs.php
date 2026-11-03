@@ -43,6 +43,10 @@ function background_job_registry() {
 			'script'   => 'plugins/quickbooks/application/helpers/save_objects_to_qbo_in_background.php',
 			'strategy' => 'id_list',
 		),
+		'import_qbo_reserved_numbers' => array(
+			'script'   => 'plugins/quickbooks/application/helpers/import_qbo_reserved_numbers_in_background.php',
+			'strategy' => 'id_list',
+		),
 		'add_object_to_sharing_table' => array(
 			'script'   => 'application/helpers/add_object_to_sharing_table.php',
 			'strategy' => 'id_list',

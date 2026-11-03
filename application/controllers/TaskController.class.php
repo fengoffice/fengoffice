@@ -3471,6 +3471,9 @@ class TaskController extends ApplicationController {
                 }
             }
 
+            // let plugins take dimensions out of the ones that can be edited inline
+            Hook::fire('task_inline_editable_dimension_ids', array(), $editable_dim_ids);
+
             $userPref = array(
                 'filterValue' => isset($filter_value) ? $filter_value : '',
                 'filter' => $filter,
@@ -5026,6 +5029,15 @@ class TaskController extends ApplicationController {
             ajx_current("empty");
             return;
         }
+        // Set the layout for the modal form, as add_task() does. It also flags the form as modal so its
+        // action carries ajax=1: without it the save request is answered with the modal json followed by the
+        // ajax response json (two concatenated objects), the client can't parse it and the modal closes
+        // without any message or refresh even though the copy was saved.
+        if (array_var($_REQUEST, 'modal')) {
+            $this->setLayout("json");
+            tpl_assign('modal', true);
+        }
+
         $title = $task instanceof TemplateTask ? $task->getObjectName() : lang("copy of", $task->getObjectName());
         $dd = $task->getDueDate() instanceof DateTimeValue ? $task->getDueDate()->advance($task->getTimezoneValue(), false) : null;
         $sd = $task->getStartDate() instanceof DateTimeValue ? $task->getStartDate()->advance($task->getTimezoneValue(), false) : null;

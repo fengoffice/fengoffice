@@ -3,7 +3,7 @@
 	$can_see_billing_info = true;
 	Hook::fire('get_can_see_billing_information', array('user'=>logged_user()), $can_see_billing_info);
 	
-	if (!isset($genid)) $genid = gen_id();
+	if (empty($genid)) $genid = gen_id();
 	/* @var $__timeslots_object ProjectTask */
 	$open_timeslots = $__timeslots_object->getOpenTimeslots();
 	
@@ -199,7 +199,8 @@
 	// Once the task has reached its estimated hours, these buttons follow the same
 	// "don't hide" philosophy: they stay visible but disabled, with a tooltip explaining
 	// why (matching the task list's treatment of the same "add work"/"start work" actions).
-	$estimated_hours_limit_reached = $__timeslots_object instanceof ProjectTask && Timeslot::isEstimatedHoursLimitReached($__timeslots_object);
+	$estimated_hours_limit_reached = $__timeslots_object instanceof ProjectTask && Timeslot::isAddingMoreTimeBlocked($__timeslots_object);
+	$cannot_add_time_message = $estimated_hours_limit_reached ? Timeslot::getBlockedTimeEntryMessageKey($__timeslots_object) : '';
 	if ($__timeslots_object->canAddTimeslot(logged_user())) { ?>
 
 	var new_btn = new Ext.Button({
@@ -208,7 +209,7 @@
     	id: 'new_user_btn',
     	<?php if ($estimated_hours_limit_reached) { ?>
     	disabled: true,
-    	tooltip: '<?php echo escape_single_quotes(lang('cannot add time task estimated hours reached')) ?>',
+    	tooltip: '<?php echo escape_single_quotes(lang($cannot_add_time_message)) ?>',
     	<?php } ?>
     	handler: function() {
     		<?php if ($estimated_hours_limit_reached) { ?>
@@ -237,7 +238,7 @@
                 id: 'start_work_btn',
                 <?php if ($estimated_hours_limit_reached) { ?>
                 disabled: true,
-                tooltip: '<?php echo escape_single_quotes(lang('cannot add time task estimated hours reached')) ?>',
+                tooltip: '<?php echo escape_single_quotes(lang($cannot_add_time_message)) ?>',
                 <?php } ?>
                 handler: function() {
 					<?php if (!$estimated_hours_limit_reached) { ?>

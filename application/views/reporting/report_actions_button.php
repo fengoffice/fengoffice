@@ -7,8 +7,10 @@ $report_id = $report->getId();
 $can_edit = $report->canEdit(logged_user());
 $can_delete = $report->canDelete(logged_user());
 $can_copy = !$report->getFunctionUrl() && $can_edit;
+// same rule as the history of time entries
+$can_view_history = logged_user()->isAdminGroup();
 
-if (!$can_edit && !$can_delete && !$can_copy) return;
+if (!$can_edit && !$can_delete && !$can_copy && !$can_view_history) return;
 
 $template_id = 'reportActionsTemplate' . $report_id;
 ?>

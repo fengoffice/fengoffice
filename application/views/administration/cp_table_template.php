@@ -174,7 +174,7 @@
 				<input id="description" type="text" placeholder="<?php echo lang('description')?>" name="<?php echo "custom_properties[{number}][description]"?>" value="" />
 				<div id="numeric_options" class="numeric-options-section" style="display:none;"><?php 
 					$num_opt_html = "";
-					Hook::fire("custom_prop_numeric_options", null, $num_opt_html);
+					Hook::fire("custom_prop_numeric_options", $genid, $num_opt_html);
 					echo $num_opt_html;
 				?></div>
 			</td>

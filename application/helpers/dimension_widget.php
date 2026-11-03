@@ -872,6 +872,7 @@ function evx_widgets_member_dimension_data_provider($member_config) {
 					'type'  => 'cp',
 					'cp_id' => $cp->getId(),
 					'cp_type' => $cp_type,
+					'numeric' => in_array($cp_type, array('numeric', 'amount'), true),
 					'is_multiline' => in_array($cp_type, array('address', 'memo'), true) || (method_exists($cp, 'getIsMultipleValues') && $cp->getIsMultipleValues()),
 				);
 			}

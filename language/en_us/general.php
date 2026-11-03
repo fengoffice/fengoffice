@@ -469,7 +469,8 @@ return array(
 	'user doesnt have permissions in' => 'Without permissions in',
 	'drag to right to remove permissions' => 'Drag an item and drop it in the right panel to remove permissions',
 	'drag to left to add permissions' => 'Drag an item and drop it in the left panel to add permissions',
-	
+	'permissions saving in background' => 'The permissions you just saved are still being applied in the background. This can take a few seconds - please try again shortly.',
+
 	'type name here' => 'Name...',
 	'there are no linked objects yet' => 'There are no linked objects yet.',
 	'task details' => 'Task details',

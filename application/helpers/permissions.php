@@ -1858,6 +1858,60 @@
 	}
 	
 	
+	/**
+	 * Path of the marker file that records a permission group's user/group/role permissions as
+	 * still being written by the save_user_permissions background worker.
+	 *
+	 * @param int $pg_id
+	 * @return string
+	 */
+	function user_permissions_saving_marker_path($pg_id) {
+		return ROOT . '/tmp/user_perm_saving_' . (int) $pg_id;
+	}
+
+	/**
+	 * Marks $pg_id as having a save_user_permissions background job in flight. Written synchronously
+	 * in the request that queues the job, so the window it covers starts before the worker process
+	 * even exists.
+	 *
+	 * @param int $pg_id
+	 * @return void
+	 */
+	function mark_user_permissions_saving($pg_id) {
+		@file_put_contents(user_permissions_saving_marker_path($pg_id), time());
+	}
+
+	/**
+	 * Clears the "saving" marker for $pg_id. Called by the background worker once it has finished
+	 * every stage for that group (system/module/member permissions, sharing table, member cache).
+	 *
+	 * @param int $pg_id
+	 * @return void
+	 */
+	function clear_user_permissions_saving_marker($pg_id) {
+		@unlink(user_permissions_saving_marker_path($pg_id));
+	}
+
+	/**
+	 * Whether $pg_id's permissions are still being written by the save_user_permissions background
+	 * worker, so the permissions editor should refuse to reopen with a form built from stale data.
+	 *
+	 * A marker older than $max_age_seconds is treated as stale rather than blocking forever, in case
+	 * the worker died before it could clear its own marker - the same 10-minute-orphan assumption
+	 * check_sharing_table_flags() already makes for abandoned sharing_table_flags rows.
+	 *
+	 * @param int $pg_id
+	 * @param int $max_age_seconds
+	 * @return bool
+	 */
+	function is_user_permissions_saving($pg_id, $max_age_seconds = 600) {
+		$pg_id = (int) $pg_id;
+		if ($pg_id <= 0) return false;
+		$path = user_permissions_saving_marker_path($pg_id);
+		if (!is_file($path)) return false;
+		return (time() - filemtime($path)) < $max_age_seconds;
+	}
+
 	function save_user_permissions_background($user, $pg_id, $is_guest=false, $users_ids_to_check = array(), $only_member_permissions=false, $is_new_user=false) {
 		
 		// system permissions
@@ -1903,6 +1957,10 @@
 			save_permissions($pg_id, $is_guest, null, true, true, true, true, $users_ids_to_check, $only_member_permissions, $is_new_user);
 			
 		} else {
+
+			// Block the editor from reopening on stale data until the background worker below has
+			// finished writing this permission group; cleared by the worker once it is done.
+			mark_user_permissions_saving($pg_id);
 
 			// save permissions in background
 			$perm_filename = ROOT ."/tmp/uperm_".gen_id();

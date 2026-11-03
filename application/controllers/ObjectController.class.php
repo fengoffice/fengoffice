@@ -1194,9 +1194,12 @@ class ObjectController extends ApplicationController {
 			return;
 		}
 
+		// edit forms post the full list of linked objects, so only the ones that were not linked before must be logged
+		$previously_linked_ids = $the_object->getAllLinkedObjectIds();
 		$the_object->clearLinkedObjects();
 		if (is_array($objects)) {
 			$err = 0;
+			$newly_linked_objects = array();
 			foreach ($objects as $objid) {
 				$split = explode(":", $objid);
 				if ($split[0] == $the_object->getId()) continue;
@@ -1208,13 +1211,19 @@ class ObjectController extends ApplicationController {
 
 				if (!$check_permissions || $object->canLinkObject(logged_user())) {
 					$the_object->linkObject($object);
-					if ($the_object instanceof ContentDataObject)
-						ApplicationLogs::createLog($the_object, ApplicationLogs::ACTION_LINK,false,null,true, $object->getId());
-					if ($object instanceof ContentDataObject)
-						ApplicationLogs::createLog($object, ApplicationLogs::ACTION_LINK,false,null,true, $the_object->getId());
+					if (!in_array($object->getId(), $previously_linked_ids)) {
+						$newly_linked_objects[] = $object;
+					}
 				} else {
 					$err++;
 				}
+			}
+			// log after every link is saved, so the linked objects detail of the logs is calculated with the final list
+			foreach ($newly_linked_objects as $object) {
+				if ($the_object instanceof ContentDataObject)
+					ApplicationLogs::createLog($the_object, ApplicationLogs::ACTION_LINK,false,null,true, $object->getId());
+				if ($object instanceof ContentDataObject)
+					ApplicationLogs::createLog($object, ApplicationLogs::ACTION_LINK,false,null,true, $the_object->getId());
 			}
 			if ($err > 0) {
 				flash_error(lang('some objects could not be linked', $err));
@@ -1905,6 +1914,12 @@ class ObjectController extends ApplicationController {
 					if ($object instanceof Contact) $count_persons++;
 				} else {
 					$err++;
+					if ($object instanceof MailContent) {
+						$reason = $object->getDeleteDeniedMessage(logged_user());
+						if ($reason !== '') {
+							$error_details .= "\n" . $reason;
+						}
+					}
 				}
 				DB::commit();
 			} catch (Exception $e) {

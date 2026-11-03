@@ -3589,6 +3589,7 @@ og.dimensionTreeDoLayout = function(genid, dim_id) {
 
 og.onParentMemberRemove = function (genid){
 	$("#" + genid + "memberParent").val(0);
+	og.eventManager.fireEvent('parent member changed', {genid: genid, member_id: 0});
 }
 
 
@@ -3597,6 +3598,7 @@ og.onParentMemberSelect = function (genid, dimension_id, member_id){
 	if (!member_id) {
 		// remove member
 		$("#" + genid + "memberParent").val(0);
+		og.eventManager.fireEvent('parent member changed', {genid: genid, member_id: 0});
 		return;
 	}
 
@@ -3609,6 +3611,8 @@ og.onParentMemberSelect = function (genid, dimension_id, member_id){
 
 	// inherit color from parent member (only if new member)
 	og.populateMemberColorInput(genid, member_id);
+
+	og.eventManager.fireEvent('parent member changed', {genid: genid, member_id: member_id});
 }
 
 /**

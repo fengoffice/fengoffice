@@ -140,10 +140,9 @@ class ApiController extends ApplicationController {
         $name = (!empty($request['args']['name'])) ? $request['args']['name'] : "";
         $show_subprojects = array_var($request['args'], 'subprojects', 'show') == "show";
 
-        //Escape name - replace special character ' with \' 
-        $name = escape_character($name);
-        //This was wrong. Delete:
-        //$name = DB::escape($name);
+        // The name is compared as a quoted value below (DB::escape), not escaped here: escape_character()
+        // only turns ' into \', so a backslash sent before the quote escaped that backslash instead and
+        // freed the quote. DB::escape() already adds the quotes: it only broke when they were added again.
         
         // escape service - replace special character ' with \'
         $service = escape_character($service);
@@ -201,7 +200,7 @@ class ApiController extends ApplicationController {
         }
 
         if ($name!="") {
-            $extra_conditions .= " AND mem.$name_type  LIKE '%".$name."%' ";
+            $extra_conditions .= " AND mem.$name_type LIKE " . DB::escape('%' . $name . '%') . " ";
         }
 
         $params = array(
@@ -1287,6 +1286,76 @@ class ApiController extends ApplicationController {
                         }
                         if (!empty($request ['args'] ['payment_receipt']['expense_type'])) {
                             $object->setExpenseType($request ['args'] ['payment_receipt']['expense_type']);
+                        }
+
+                        // vendor credits must persist a negative cost, no price and non billable,
+                        // the same as the actual expense form save path. Applied here (after the
+                        // expense_type setter above) so the API/mobile write path enforces the
+                        // same rules instead of bypassing them. Scoped strictly to vendor credits
+                        // so every other expense type's behavior on this path stays unchanged.
+                        Env::useHelper('functions', 'expenses2');
+                        if ($object->getExpenseType() === EXPENSE_TYPE_VENDOR_CREDIT) {
+                            $vendor_credit_data = apply_vendor_credit_rules(array(
+                                'expense_type' => $object->getExpenseType(),
+                                'unit_cost' => $object->getUnitCost(),
+                                'amount' => $object->getAmount(),
+                                'unit_price' => $object->getUnitPrice(),
+                                'total_price' => $object->getTotalPrice(),
+                                'is_billable' => $object->getIsBillable(),
+                            ));
+                            $object->setUnitCost($vendor_credit_data['unit_cost']);
+                            $object->setAmount($vendor_credit_data['amount']);
+                            $object->setUnitPrice($vendor_credit_data['unit_price']);
+                            $object->setTotalPrice($vendor_credit_data['total_price']);
+                            $object->setIsBillable($vendor_credit_data['is_billable']);
+                            // total_cost_without_taxes is decided by the helper (a vendor credit
+                            // has no taxes), the same value the form and the import paths persist.
+                            $object->setTotalCostWithoutTaxes($vendor_credit_data['total_cost_without_taxes']);
+
+                            // mirror the invoicing status block of the form save path
+                            // (PaymentReceiptController::save_payment_receipt): the expense just
+                            // became non billable, so it has to leave the invoicing pipeline.
+                            // Without this an expense converted to a vendor credit would keep
+                            // invoicing_status = 'pending' and could still be picked up by
+                            // invoice generation, putting a negative line on a client invoice.
+                            // Scoped to the vendor credit conversion on purpose: the API's
+                            // 'billable' argument is optional and defaults to 0, so applying the
+                            // block to every expense type here would change invoicing_status for
+                            // unrelated API saves.
+                            if (Plugins::instance()->isActivePlugin('income')) {
+                                $invoicing_status = $object->getColumnValue('invoicing_status');
+                                if ($invoicing_status == 'pending' || $invoicing_status == '') {
+                                    $object->setColumnValue('invoicing_status', 'non_billable');
+                                }
+                            }
+
+                            // the helper emptied the taxes: the form path acts on that by deleting
+                            // the tax value rows, so do the same here. Otherwise converting a taxed
+                            // expense to a vendor credit would leave tax rows behind that disagree
+                            // with total_cost_without_taxes and still render on the view page.
+                            if ($object->getId() > 0) {
+                                ActualExpenseTaxValues::instance()->delete("object_id = ".$object->getId());
+                            }
+                        }
+
+                        // The money columns are no longer UNSIGNED, so a negative amount on any
+                        // other expense type would now be persisted silently on this path too.
+                        // Validate the values the object is actually about to store (the request
+                        // arguments are optional and gated by the billing/cost permissions).
+                        // The exception is caught here on purpose: the switch runs outside the
+                        // try/catch that wraps the save below, and index() rethrows, so letting it
+                        // escape would answer a JSON client with an HTML error page. Report it the
+                        // same way this action reports a save it could not perform.
+                        try {
+                            validate_non_vendor_credit_amounts(array(
+                                'unit_cost' => $object->getUnitCost(),
+                                'amount' => $object->getAmount(),
+                                'unit_price' => $object->getUnitPrice(),
+                                'total_price' => $object->getTotalPrice(),
+                            ), $object->getExpenseType());
+                        } catch (Exception $e) {
+                            Logger::log("ApiController::save_object - expense rejected: ".$e->getMessage());
+                            return $this->response('json', false);
                         }
                     }
                     break;

@@ -204,6 +204,8 @@ ogTasksTask.prototype.setFromTdata = function(tdata){
 	if (tdata.is_parent) this.is_parent = tdata.is_parent;
 
 	if (tdata.estimated_hours_limit_reached) this.estimated_hours_limit_reached = tdata.estimated_hours_limit_reached;
+
+	if (tdata.cannot_add_time_lang_key) this.cannot_add_time_lang_key = tdata.cannot_add_time_lang_key;
 }
 
 ogTasksMilestone = function(id, title, dueDate, totalTasks, completedTasks, isInternal, isUrgent){

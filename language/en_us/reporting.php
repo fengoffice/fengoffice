@@ -99,6 +99,13 @@
 	'display values at budget_report' => 'Display values at',
 	'parent task only budget_report' => 'Parent task only',
 	'subtasks only budget_report' => 'Subtasks only',
+	'field Reports report_object_type_id' => 'Object type',
+	'field Reports order_by' => 'Order by',
+	'field Reports is_order_by_asc' => 'Ascending order',
+	'field Reports ignore_context' => 'Show always',
+	'field Reports report_columns' => 'Columns',
+	'field Reports report_conditions' => 'Conditions',
+	'report condition parameter' => 'parameter',
   );
 
 ?>

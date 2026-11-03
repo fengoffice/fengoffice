@@ -507,6 +507,14 @@ button.add-first-btn.no-tasks-add-task-btn {
     /*	max-width: 100px; */
 }
 
+/* numeric columns (numeric/amount custom properties, times), also used by the group totals row.
+   !important: colResizable injects `.JColResizer td, .JColResizer th { padding-right: 0 !important }` */
+.task-list-col-names-template th.right,
+.task-list-row-template td.right {
+	text-align: right;
+	padding-right: 5px !important;
+}
+
 .task-list-row-template td.task-cp-container {
 	line-height: 20px;
 }

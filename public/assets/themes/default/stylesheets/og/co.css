@@ -931,6 +931,29 @@
 	margin-left: 5px;
 }
 
+/* History of an object opened in a modal (time entries, reports...). The modal is measured before the
+ * tabs are built, so its size is set here: wide enough for the log table (min-width 800px) inside the
+ * padded tab, and a fixed tab height so the modal does not grow out of the window when the details
+ * of a log are expanded. */
+.simplemodal-data .history {
+	width: 1000px;
+	max-width: calc(100vw - 60px);
+}
+.simplemodal-data .history .coInputMainBlock {
+	padding-bottom: 15px;
+}
+.simplemodal-data .history .edit-form-tabs > .form-tab {
+	box-sizing: border-box;
+	height: min(520px, calc(95vh - 200px));
+	min-height: 0;
+	max-height: none;
+	overflow: auto;
+}
+/* the selected tab joins its panel, without a line under it */
+.history .edit-form-tabs.ui-tabs ul.ui-tabs-nav li.ui-tabs-active {
+	border-bottom-color: #fff;
+}
+
 .og-add-custom-properties th {
 	background-color: #4f4f4f;
 	color: #d1d1d1;

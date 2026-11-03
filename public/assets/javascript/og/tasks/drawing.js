@@ -874,6 +874,10 @@ ogTasks.drawGroup = function (displayCriteria, drawOptions, group) {
         var sb = new StringBuffer();
         var milestone = this.getMilestone(group.group_id);
         if (milestone) {
+            // keep the name sent by the server: cached groups are drawn again when returning from a task view
+            if (typeof group.group_plain_name == 'undefined') {
+                group.group_plain_name = group.group_name;
+            }
             if (milestone.isUrgent) {
                 group.group_icon = 'ico-urgent-milestone';
             }
@@ -887,9 +891,9 @@ ogTasks.drawGroup = function (displayCriteria, drawOptions, group) {
                     var timeFormatted = time.getYear() != now.getYear() ? time.dateFormat('M j, Y') : time.dateFormat('M j');
                     tooltip = lang('completed by name on', og.clean(user.name), timeFormatted).replace(/'\''/g, '\\\'');
                 }
-                group.group_name = "<a href='#' style='text-decoration:line-through' class='internalLink' onclick='og.openLink(\"" + og.getUrl('milestone', 'view', {id: group.group_id}) + "\")' title='" + tooltip + "'>" + og.clean(group.group_name) + '</a>';
+                group.group_name = "<a href='#' style='text-decoration:line-through' class='internalLink' onclick='og.openLink(\"" + og.getUrl('milestone', 'view', {id: group.group_id}) + "\")' title='" + tooltip + "'>" + og.clean(group.group_plain_name) + '</a>';
             } else {
-                group.group_name = "<a href='#' class='internalLink' onclick='og.openLink(\"" + og.getUrl('milestone', 'view', {id: group.group_id}) + "\")'>" + og.clean(group.group_name) + '</a>';
+                group.group_name = "<a href='#' class='internalLink' onclick='og.openLink(\"" + og.getUrl('milestone', 'view', {id: group.group_id}) + "\")'>" + og.clean(group.group_plain_name) + '</a>';
             }
 
             //Due date
@@ -962,7 +966,7 @@ ogTasks.newTaskGroupTotals = function (group) {
             var total = group[col.group_total_field];
         }
 
-        total_cols.push({id: col.id, text: total});
+        total_cols.push({id: col.id, css_class: col.css_class ? col.css_class : '', text: total});
     }
 
     var topToolbar = Ext.getCmp('tasksPanelTopToolbarObject');
@@ -1766,6 +1770,7 @@ ogTasks.drawTaskRow = function (task, drawOptions, displayCriteria, group_id, le
     // below. Stopping/pausing/cancelling an already-running timer is never blocked by this.
     var canAddTimeToTask = !(task.is_parent && task.prevent_add_time_to_parent_task);
     var estimatedHoursLimitReached = !!task.estimated_hours_limit_reached;
+    var cannotAddTimeLangKey = task.cannot_add_time_lang_key || 'cannot add time task estimated hours reached';
 
     taskActions.push({
         act_order_key: 'add_sub_task',
@@ -1838,7 +1843,7 @@ ogTasks.drawTaskRow = function (task, drawOptions, displayCriteria, group_id, le
             act_disabled: estimatedHoursLimitReached,
             act_onclick: estimatedHoursLimitReached ? "ogTasks.doNothing" : "ogTasks.AddWorkTime",
             act_onclick_param: estimatedHoursLimitReached ? [] : [{param_val: "[" + task.id + "]"}],
-            act_text: estimatedHoursLimitReached ? lang('cannot add time task estimated hours reached') : lang('add work'),
+            act_text: estimatedHoursLimitReached ? lang(cannotAddTimeLangKey) : lang('add work'),
             act_class: "time",
             act_icon: "clock-plus"
         });
@@ -1897,7 +1902,7 @@ ogTasks.drawTaskRow = function (task, drawOptions, displayCriteria, group_id, le
                 act_disabled: estimatedHoursLimitReached,
                 act_onclick: estimatedHoursLimitReached ? "ogTasks.doNothing" : "ogTasks.executeAction",
                 act_onclick_param: estimatedHoursLimitReached ? [] : [{param_val: "'start_work',[" + task.id + "],'','#tasksPanelContainer'"}],
-                act_text: estimatedHoursLimitReached ? lang('cannot add time task estimated hours reached') : lang('start_work'),
+                act_text: estimatedHoursLimitReached ? lang(cannotAddTimeLangKey) : lang('start_work'),
                 act_class: "play",
                 act_icon: "timer"
             });
@@ -2643,6 +2648,7 @@ ogTasks.initTasksList = function () {
                 id: 'task_estimated',
                 title: lang('estimated'),
                 group_total_field: 'estimatedTime',
+                css_class: 'right',
                 row_field: 'estimatedTime',
                 col_width: '100px',
                 data: 'data-resizable=1'
@@ -2657,6 +2663,7 @@ ogTasks.initTasksList = function () {
                 id: 'task_total_estimated',
                 title: lang('total estimated'),
                 group_total_field: 'totalEstimatedTime',
+                css_class: 'right',
                 row_field: 'totalTimeEstimateString',
                 col_width: '100px',
                 data: 'data-resizable=1'
@@ -2671,6 +2678,7 @@ ogTasks.initTasksList = function () {
                 id: 'task_pending',
                 title: lang('pending'),
                 group_total_field: 'pending_time_string',
+                css_class: 'right',
                 row_field: 'pending_time_string',
                 col_width: '100px',
                 data: 'data-resizable=1'
@@ -2685,6 +2693,7 @@ ogTasks.initTasksList = function () {
                 id: 'task_worked',
                 title: lang('worked'),
                 group_total_field: 'worked_time_string',
+                css_class: 'right',
                 row_field: 'worked_time_string',
                 col_width: '100px',
                 data: 'data-resizable=1'
@@ -2699,6 +2708,7 @@ ogTasks.initTasksList = function () {
                 id: 'task_total_worked',
                 title: lang('total worked'),
                 group_total_field: 'overall_worked_time_string',
+                css_class: 'right',
                 row_field: 'overall_worked_time_string',
                 col_width: '100px',
                 data: 'data-resizable=1'
@@ -2713,6 +2723,7 @@ ogTasks.initTasksList = function () {
                 id: 'task_remaining',
                 title: lang('remaining time'),
                 group_total_field: 'remaining_time_string',
+                css_class: 'right',
                 row_field: 'remaining_time_string',
                 col_width: '100px',
                 data: 'data-resizable=1'
@@ -2727,6 +2738,7 @@ ogTasks.initTasksList = function () {
                 id: 'task_total_remaining',
                 title: lang('total remaining time'),
                 group_total_field: 'total_remaining_time_string',
+                css_class: 'right',
                 row_field: 'total_remaining_time_string',
                 col_width: '100px',
                 data: 'data-resizable=1'
@@ -2775,10 +2787,11 @@ ogTasks.initTasksList = function () {
         if (typeof(cp) == 'object' && ogTasks.userPreferences['tasksShowCP_' + cp.id] == 1) {
             tasks_list_cols.push({
                 id: 'cp_' + cp.id,
-                css_class: '',
+                css_class: (cp.type == 'numeric' || cp.type == 'amount') ? 'right' : '',
                 title: cp.name,
                 data: 'data-resizable=1',
-                group_total_field: '',
+                // filled by advanced_core for numeric/amount properties with a total operation (sum/average)
+                group_total_field: 'cp_total_' + cp.id,
                 col_width: 'auto'
             });
         }

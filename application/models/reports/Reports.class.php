@@ -51,6 +51,22 @@ class Reports extends BaseReports {
         $rows = DB::executeAll($sql);
         return is_array($rows) && count($rows) > 0;
     }
+
+    /**
+     * Generates the copy of a report as it is stored, to compare it after saving and log the changes.
+     * Adds the columns and conditions of the report, which are stored in their own tables.
+     *
+     * @param ContentDataObject $object
+     * @return ContentDataObject
+     */
+    static function generateOldContentObjectData(ContentDataObject $object) {
+        $old_content_object = parent::generateOldContentObjectData($object);
+        if ($object instanceof Report && $old_content_object instanceof Report) {
+            $old_content_object->log_snapshot = $object->getLogSnapshot();
+        }
+        return $old_content_object;
+    }
+
     /**
      * Return all reports for an object type
      *

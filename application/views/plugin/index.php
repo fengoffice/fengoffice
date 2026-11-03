@@ -35,7 +35,14 @@
 			>
 
 				<td class="plugin-title">
-					<strong><?php echo $plugin->getName() ?></strong>
+					<?php
+						// let a plugin override its own display name here - the name column is its internal
+						// slug (used for hook prefixes, controller dispatch, table names...), not meant to
+						// double as a human label
+						$plugin_display_name = $plugin->getName();
+						Hook::fire('plugin_display_name', array('plugin' => $plugin), $plugin_display_name);
+					?>
+					<strong><?php echo clean($plugin_display_name) ?></strong>
 					<div class="row-actions-visible">
 						<span class="deactivate" style="<?php if (!$plugin->isActive() || !$plugin->isInstalled()) echo "display:none";  ?>">
 							<a class="deactivate-button" title="Deactivate this plugin" href="#">Deactivate</a> | 

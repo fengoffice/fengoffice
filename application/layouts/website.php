@@ -2,6 +2,7 @@
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
 <html>
 <head>
+	<meta name="robots" content="noindex">
 	<title><?php echo clean(CompanyWebsite::instance()->getCompany()->getFirstName()) . ' - ' . product_name() ?></title>
 	<link href='https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Montserrat:wght@200;300;400;500;600;700&display=swap' rel='stylesheet' type='text/css'>
 	<?php $favicon_name = 'favicon.ico';
@@ -40,7 +41,7 @@
 	if ($is_old_ie || COMPRESSED_CSS) {
 		echo stylesheet_tag("ogmin.css");
 	} else {
-		echo stylesheet_tag('website.css');
+		echo render_website_stylesheets();
 	}
 	
 	// Include plguin specif stylesheets - include all installed plugins, no matter if they they have not been activated

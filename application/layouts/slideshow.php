@@ -7,6 +7,7 @@
 
 <html>
 <head>
+	<meta name="robots" content="noindex">
 <title>Feng Office Slideshow</title>
 <style type="text/css">
 body {

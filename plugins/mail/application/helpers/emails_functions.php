@@ -68,6 +68,8 @@ function emails_data_provider($limit, $filter_values, $genid = null) {
 		return false;
 	}
 
+	Env::useHelper('functions', 'mail');
+
 	$account_name_by_id = array();
 	foreach (MailAccounts::getMailAccountsByUser(logged_user()) as $account) { /* @var $account MailAccount */
 		$account_name_by_id[(int)$account->getId()] = $account->getName() ? $account->getName() : $account->getEmail();
@@ -115,7 +117,7 @@ function emails_data_provider($limit, $filter_values, $genid = null) {
 		if ($is_unread) $unread_count++;
 		$from = clean($email->getFrom());
 		$subject = clean($email->getSubject());
-		$snippet = clean(emails_widget_truncate(trim(strip_tags((string)$email->getTextBody())), 90));
+		$snippet = clean(emails_widget_truncate(mail_list_preview_text($email->getBodyHtml(), $email->getBodyPlain(), 0), 90));
 		$when = $email->getSentDate() instanceof DateTimeValue ? friendly_date($email->getSentDate()) : '';
 
 		$avatar_seed = $email->getFrom() !== '' ? $email->getFrom() : $email_id;

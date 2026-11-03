@@ -420,6 +420,11 @@ og.addCustomPropertyRows = function(genid, properties, id_suffix, onComplete) {
 
 
 og.saveObjectTypeCustomProperties = function(genid, save_url) {
+	// A save is already in flight: new rows have no id until the response arrives,
+	// so posting again would create every new property a second time.
+	if (!og.savingCustomProperties) og.savingCustomProperties = {};
+	if (og.savingCustomProperties[genid]) return;
+
 	var ot = $("#"+genid+"_ot_id").val();
 
 	var containers = [];
@@ -510,8 +515,17 @@ og.saveObjectTypeCustomProperties = function(genid, save_url) {
 		params[$(this).attr('name')] = val;
 	});
 
+	var $save_buttons = $("#"+genid+"_ot_id").closest(".custom-properties-admin").find("button.submit");
+	og.savingCustomProperties[genid] = true;
+	$save_buttons.prop('disabled', true);
+
 	og.openLink(save_url, {
-		post: params
+		post: params,
+		// called on success, application error and http error alike
+		postProcess: function() {
+			og.savingCustomProperties[genid] = false;
+			$save_buttons.prop('disabled', false);
+		}
 	});
 }
 

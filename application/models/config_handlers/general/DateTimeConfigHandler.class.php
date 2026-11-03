@@ -28,6 +28,11 @@
 		if (gettype($value) == 'string') {
 			$value = DateTimeValueLib::makeFromString($value);
 		}
+		// strtotime() turns the empty date "0000-00-00 00:00:00" into a negative timestamp that toMySQL()
+		// renders as "-0001-11-30 00:00:00"; a date before year 1 means "no date", so store the empty date.
+		if ($value instanceof DateTimeValue && $value->getYear() < 1) {
+			return EMPTY_DATETIME;
+		}
     	return $value instanceof DateTimeValue ? $value->toMySQL() : EMPTY_DATETIME;
     } // phpToRaw
     

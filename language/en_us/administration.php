@@ -151,8 +151,7 @@
   	'config option desc check_spam_in_subject' => 'Filter all the emails that contain the word "Spam" in the subject',
     'config option name show images in document notifications' => 'Attach images in document notifications',
 	'config option name notification_from_name' => 'From name',
-	'config option desc notification_from_name' => 'Display name used in the From header of all notification emails. Leave blank to use the default (“Notification Manager” / translated). Notifications always use this name with the SMTP / noreply address — never the person who edited the object.',
-	'notification from name default' => 'Notification Manager',
+	'config option desc notification_from_name' => 'Display name used in the From header of all notification emails. Leave blank to use the default (“EVX Software notifications” / “Feng Office notifications”). Notifications always use this name with the SMTP / noreply address — never the person who edited the object.',
 	'config option name notification_information_fields' => 'Notification information fields',
 	'config option desc notification_information_fields' => 'Choose which properties are shown in the information block of notification emails for each object type. Leave defaults to keep the current layout.',
     'config option desc show images in document notifications' => 'If the document is an image, it is attached in the content of the notification.',
@@ -1144,6 +1143,8 @@
 
   'weekly_view_display_range' => 'In all weeks between Start and Due date',
 	'weekly_view_display_due_date' => 'Only in the week for the task due date',
-
-  ); // array
+    'expired' => 'Expired',
+    'expires today' => 'Expires today',
+    'expires in x days' => 'Expires in {0} days',
+); // array
 

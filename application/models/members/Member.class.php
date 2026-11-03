@@ -115,10 +115,13 @@ class Member extends BaseMember {
 	function getAllParentMembersInHierarchy($include_itself = false, $check_permissions = true){
 		
 		$child = $this;
-		$members = array();		
+		$members = array();
+		$seen_member_ids = array();
 		
 		if ($include_itself){
 			while($child != null){
+				if (isset($seen_member_ids[$child->getId()])) break;
+				$seen_member_ids[$child->getId()] = true;
 				$add_member = true;
 				
 				if ($check_permissions) {
@@ -136,8 +139,11 @@ class Member extends BaseMember {
 			}
 		}
 		else{
+			$seen_member_ids[$this->getId()] = true;
 			while ($child->getParentMember()!= null){
 				$child = $child->getParentMember();
+				if (isset($seen_member_ids[$child->getId()])) break;
+				$seen_member_ids[$child->getId()] = true;
 				if (!$check_permissions || (function_exists('logged_user') && logged_user() instanceof Contact && ContactMemberPermissions::contactCanAccessMemberAll(implode(',', logged_user()->getPermissionGroupIds()), $child->getId(), logged_user(), ACCESS_LEVEL_READ))) {
 					$members[] = $child;
 				}

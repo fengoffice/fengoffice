@@ -569,30 +569,105 @@ class Timeslot extends BaseTimeslot {
 	}
 
 	/**
-	 * Whether the task has already reached (or exceeded) its estimated hours,
-	 * as of its last persisted state (before this timeslot is applied).
+	 * Whether the "stop time entry" config option is enabled. Shared by every specific
+	 * business-rule check below, since they're all gated by the same single option.
 	 *
 	 * @param ProjectTask $task
 	 * @return boolean
 	 */
-	static function isEstimatedHoursLimitReached(ProjectTask $task) {
+	static function isTimeEntryLimitConfigEnabled(ProjectTask $task) {
 		$prevent = false;
-		if ($task->getTimeEstimate() > 0 && $task->getRemainingTime() <= 0) {
-			Hook::fire('get_prevent_adding_time_over_estimated_hours', array('task' => $task), $prevent);
-		}
+		Hook::fire('get_prevent_adding_time_over_estimated_hours', array('task' => $task), $prevent);
 		return $prevent;
 	}
 
 	/**
+	 * Whether the task is already at/over its estimated hours, or would go OVER them once
+	 * $additional_minutes of new worked time is added — landing exactly ON the estimate is
+	 * always allowed, since that entry is the one that legitimately completes the budget,
+	 * not one added after it was already exhausted.
+	 *
+	 * $additional_minutes lets callers that already know the duration of the entry being
+	 * saved (Timeslot::save()) catch a gross overrun on the very first entry ever added to
+	 * the task, instead of only catching it on entries added AFTER the limit was already hit.
+	 * Callers that only need to decide whether to allow opening a NEW, not-yet-timed action
+	 * (starting a timer, showing the "add work" button) omit it: with $additional_minutes at
+	 * its default of 0, "would go over" collapses to "already over", so this is equivalent to
+	 * the plain pre-entry check those callers need.
+	 *
+	 * @param ProjectTask $task
+	 * @param float $additional_minutes
+	 * @return boolean
+	 */
+	static function isEstimatedHoursLimitReached(ProjectTask $task, $additional_minutes = 0) {
+		$estimate = $task->getTimeEstimate();
+		if ($estimate <= 0) {
+			return false;
+		}
+		$worked_before = $task->getTotalWorkedTime();
+		$already_at_limit = $worked_before >= $estimate;
+		$would_go_over = ($worked_before + $additional_minutes) > $estimate;
+		if (!$already_at_limit && !$would_go_over) {
+			return false;
+		}
+		return self::isTimeEntryLimitConfigEnabled($task);
+	}
+
+	/**
+	 * Whether the task is completed and, per the same config option, should no longer
+	 * accept new worked time.
+	 *
+	 * @param ProjectTask $task
+	 * @return boolean
+	 */
+	static function isTaskCompletedAndTimeEntryBlocked(ProjectTask $task) {
+		if (!$task->isCompleted()) {
+			return false;
+		}
+		return self::isTimeEntryLimitConfigEnabled($task);
+	}
+
+	/**
+	 * Whether adding $additional_minutes of new worked time to $task should be blocked,
+	 * for any of the business rules the "stop time entry" config option covers (estimated
+	 * hours reached, or the task being completed).
+	 *
+	 * @param ProjectTask $task
+	 * @param float $additional_minutes
+	 * @return boolean
+	 */
+	static function isAddingMoreTimeBlocked(ProjectTask $task, $additional_minutes = 0) {
+		return self::isEstimatedHoursLimitReached($task, $additional_minutes)
+			|| self::isTaskCompletedAndTimeEntryBlocked($task);
+	}
+
+	/**
+	 * The lang key explaining why Timeslot::isAddingMoreTimeBlocked() is true for $task,
+	 * picking the most specific reason (completed takes precedence, since once a task is
+	 * completed its estimated-hours standing stops being the relevant explanation).
+	 *
+	 * @param ProjectTask $task
+	 * @param float $additional_minutes
+	 * @return string
+	 */
+	static function getBlockedTimeEntryMessageKey(ProjectTask $task, $additional_minutes = 0) {
+		if (self::isTaskCompletedAndTimeEntryBlocked($task)) {
+			return 'cannot add time task completed';
+		}
+		return 'cannot add time task estimated hours reached';
+	}
+
+	/**
 	 * Whether NEW time can be started/added to $object right now: base permissions first,
-	 * and only then (for tasks) whether the estimated-hours limit has been reached.
+	 * and only then (for tasks) whether a business rule (estimated-hours limit, task
+	 * completed) blocks it.
 	 *
 	 * Deliberately narrower than ContentDataObject::canAddTimeslot() — this is only for
 	 * actions that add new time (opening a timer, quick-add, manual add, reassigning a
 	 * timeslot to this task). Never use it to gate stopping/pausing/resuming/cancelling
 	 * an already-running timer, or editing an entry without increasing its hours: those
-	 * must keep working even once the task is at/over its limit, or a running timer would
-	 * become impossible to stop. Use $object->canAddTimeslot($user) (permissions only) there.
+	 * must keep working even once the task is blocked, or a running timer would become
+	 * impossible to stop. Use $object->canAddTimeslot($user) (permissions only) there.
 	 *
 	 * @param ContentDataObject $object
 	 * @param User $user
@@ -602,7 +677,7 @@ class Timeslot extends BaseTimeslot {
 		if (!($object instanceof ContentDataObject) || !$object->canAddTimeslot($user)) {
 			return false;
 		}
-		if ($object instanceof ProjectTask && self::isEstimatedHoursLimitReached($object)) {
+		if ($object instanceof ProjectTask && self::isAddingMoreTimeBlocked($object)) {
 			return false;
 		}
 		return true;
@@ -610,10 +685,10 @@ class Timeslot extends BaseTimeslot {
 
 	/**
 	 * Returns the lang key to show when Timeslot::canStartNewTimeEntry() is false, picking
-	 * a more specific message than the generic permissions one when the reason is the
-	 * estimated-hours limit rather than an actual permission issue. Permissions are checked
-	 * first so a user who lacks access to a task that also happens to be at its limit sees
-	 * the permissions message, not the hours one.
+	 * a more specific message than the generic permissions one when the reason is a known
+	 * business rule rather than an actual permission issue. Permissions are checked first
+	 * so a user who lacks access to a task that also happens to be blocked sees the
+	 * permissions message, not the business-rule one.
 	 *
 	 * @param ContentDataObject $object
 	 * @param User $user
@@ -623,8 +698,8 @@ class Timeslot extends BaseTimeslot {
 		if (!($object instanceof ContentDataObject) || !$object->canAddTimeslot($user)) {
 			return 'no access permissions';
 		}
-		if ($object instanceof ProjectTask && self::isEstimatedHoursLimitReached($object)) {
-			return 'cannot add time task estimated hours reached';
+		if ($object instanceof ProjectTask && self::isAddingMoreTimeBlocked($object)) {
+			return self::getBlockedTimeEntryMessageKey($object);
 		}
 		return 'no access permissions';
 	}
@@ -648,26 +723,45 @@ class Timeslot extends BaseTimeslot {
 	}
 
 	/**
-	 * Whether saving this timeslot would increase the amount of worked time attributed
-	 * to its task, compared to what's currently persisted for this same row. New
-	 * timeslots with positive worked time always count as an increase; edits that only
-	 * touch unrelated fields, or that reduce the worked time, do not — so users can
-	 * always fix a typo or add a description on an entry without tripping the
-	 * estimated-hours limit, even if the task is already at/over its estimate.
+	 * Whether this save reassigns the timeslot to a different task/object than the one it
+	 * was persisted against. When this is true, none of this row's old worked time can be
+	 * credited against the new object's limit — from the new task's perspective, all of it
+	 * is time that didn't exist there before.
 	 *
 	 * @return boolean
 	 */
-	function isIncreasingWorkedTime() {
+	function hasRelObjectIdChanged() {
+		if ($this->isNew()) {
+			return false;
+		}
+		$row = DB::executeOne("SELECT rel_object_id FROM ".TABLE_PREFIX."timeslots WHERE object_id=".$this->getId());
+		if (!$row) {
+			return false;
+		}
+		return (int) array_var($row, 'rel_object_id', 0) !== (int) $this->getRelObjectId();
+	}
+
+	/**
+	 * Net minutes of worked time this save would add to the task it's (now) related to,
+	 * compared to what's already attributed there. A new timeslot, or one reassigned from a
+	 * different task, counts its full duration as new — the old task's prior credit for it
+	 * doesn't carry over. Editing an entry in place without changing its task only counts
+	 * the delta against its own previous value, so fixing a typo, adding a description, or
+	 * shortening an entry is never seen as an increase, even if the task is at/over its limit.
+	 *
+	 * @return float
+	 */
+	function getWorkedTimeIncrease() {
 		// Rounded to whole minutes to match the granularity `worked_time` is stored at,
 		// so re-deriving an unchanged time range from the edit form never reads as a
 		// spurious increase/decrease due to sub-minute float noise.
 		$new_worked_time = round($this->calculateWorkedMinutesFromDates());
-		if ($this->isNew()) {
-			return $new_worked_time > 0;
+		if ($this->isNew() || $this->hasRelObjectIdChanged()) {
+			return max($new_worked_time, 0);
 		}
 		$row = DB::executeOne("SELECT worked_time FROM ".TABLE_PREFIX."timeslots WHERE object_id=".$this->getId());
 		$old_worked_time = $row ? (float) array_var($row, 'worked_time', 0) : 0;
-		return $new_worked_time > $old_worked_time;
+		return max($new_worked_time - $old_worked_time, 0);
 	}
 
 	/**
@@ -699,8 +793,11 @@ class Timeslot extends BaseTimeslot {
 			if (self::isWorkedTimeBlockedForParent($object)) {
 				throw new Exception(lang('cannot add worked time to parent tasks'));
 			}
-			if (!$this->wasOpenBeforeSave() && $this->isIncreasingWorkedTime() && self::isEstimatedHoursLimitReached($object)) {
-				throw new Exception(lang('cannot add time task estimated hours reached'));
+			if (!$this->wasOpenBeforeSave()) {
+				$increase = $this->getWorkedTimeIncrease();
+				if ($increase > 0 && self::isAddingMoreTimeBlocked($object, $increase)) {
+					throw new Exception(lang(self::getBlockedTimeEntryMessageKey($object, $increase)));
+				}
 			}
 		}
 

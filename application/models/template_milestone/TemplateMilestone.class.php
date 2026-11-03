@@ -389,7 +389,7 @@ class TemplateMilestone extends BaseTemplateMilestone {
 	 * @param void
 	 * @return boolean
 	 */
-	function trash($trashDate = null) {
+	function trash($trashDate = null, $fire_hook = true) {
 		$this->delete();
 	} // trash
 	

@@ -79,4 +79,11 @@
 	'display values at budget_report' => 'Mostrar valores en',
 	'parent task only budget_report' => 'Solo tarea padre',
 	'subtasks only budget_report' => 'Solo subtareas',
+	'field Reports report_object_type_id' => 'Tipo de objeto',
+	'field Reports order_by' => 'Ordenar por',
+	'field Reports is_order_by_asc' => 'Orden ascendente',
+	'field Reports ignore_context' => 'Mostrar siempre',
+	'field Reports report_columns' => 'Columnas',
+	'field Reports report_conditions' => 'Condiciones',
+	'report condition parameter' => 'parámetro',
 ); ?>

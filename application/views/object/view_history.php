@@ -15,7 +15,8 @@
 <div class="coInputMainBlock adminMainBlock">
 
 
-<div id="<?php echo $genid?>tabs" class="edit-form-tabs" style="display:none;">
+<?php // not hidden while the tabs are built: in a modal this script runs after simplemodal measured the form, and a hidden container left the modal a few pixels wide ?>
+<div id="<?php echo $genid?>tabs" class="edit-form-tabs">
 	
 	<ul id="<?php echo $genid?>tab_titles">
 		<li><a id="<?php echo $genid?>mods-tab" href="#<?php echo $genid?>modifications"><?php echo lang('modifications tab') ?></a></li>

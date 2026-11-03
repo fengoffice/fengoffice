@@ -60,4 +60,6 @@
 	'emails display lines' => 'Mostrar',
 	'emails general settings' => 'Configuración general',
 	'emails widget settings' => 'Configuración del widget',
+
+	'cannot delete unclassified email' => 'No se puede eliminar {0} porque este correo no está clasificado. Solo el dueño de la cuenta {1} ({2}), o un usuario con permiso para editar esa cuenta, puede eliminar un correo sin clasificar.',
 );

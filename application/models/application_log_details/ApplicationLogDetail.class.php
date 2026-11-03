@@ -33,6 +33,14 @@ class ApplicationLogDetail extends BaseApplicationLogDetail {
 
 		$property = $this->getProperty();
 
+		// reports format their columns and conditions, which are not columns of the report object
+		if ($object instanceof Report) {
+			$report_formatted = $object->formatLogDetailValue($property, $value);
+			if (!is_null($report_formatted)) {
+				return $report_formatted;
+			}
+		}
+
 		if ($object->columnExists($property)) {
 
 			$object_type_id = $object->getObjectTypeId();

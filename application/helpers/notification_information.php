@@ -131,7 +131,7 @@ function notification_actor_label($contact = null) {
 	if ($from_name !== '') {
 		return $from_name;
 	}
-	return lang('notification from name default');
+	return notification_from_name_default();
 }
 
 /**
@@ -195,8 +195,8 @@ body{background-color:#F8FAFC;font-family:Arial,Helvetica,sans-serif;margin:0;pa
 .digest-eyebrow{display:block;font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:#0F9D8C;font-weight:600;margin:0 0 4px 0;line-height:1.2;}
 .digest-project-name{font-size:16px;font-weight:600;color:#0F172A;line-height:1.3;}
 .digest-project-name a,.digest-project-name .object-name--link{color:#0C8275;text-decoration:none;font-weight:600;}
-.digest-object-type{display:inline-block;font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:#64748B;font-weight:600;margin:0 8px 0 0;vertical-align:middle;}
-.digest-object-name{display:inline;font-size:15px;font-weight:600;color:#0C8275;text-decoration:none;vertical-align:middle;}
+.digest-object-type{display:block;font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:#0F9D8C;font-weight:600;margin:0 0 4px 0;line-height:1.2;}
+.digest-object-heading .digest-object-name{font-size:15px;font-weight:600;color:#1D4ED8;text-decoration:underline;}
 .object-type{color:#0F172A;font-weight:400;}
 .object-name--link{color:#0C8275;text-decoration:none;font-weight:500;}
 .object-info-card{border-radius:8px;margin:12px 0;padding:12px 14px;box-sizing:border-box;width:100%;max-width:100%;background-color:#ffffff;border:1px solid #E2E8F0;border-left:4px solid #0F9D8C;}
@@ -212,12 +212,12 @@ body{background-color:#F8FAFC;font-family:Arial,Helvetica,sans-serif;margin:0;pa
 .object-type-name + .logs-group,.digest-object-heading + .logs-group{margin-top:8px;}
 .digest-project-heading + .digest-object-heading{margin-top:10px;}
 .task-info--table,.object-info--table{margin:0;table-layout:fixed;font-family:Arial,Helvetica,sans-serif;font-weight:400;text-align:left;line-height:1.5;width:100%;background-color:transparent;border-collapse:collapse;font-size:13px;}
-.task-info--table th,.object-info--table th{font-weight:500;text-align:left;color:#64748B;vertical-align:top;padding:8px 16px 8px 0;word-wrap:break-word;width:34%;border-top:0;}
-.task-info--table td,.object-info--table td{padding:8px 0;width:66%;word-wrap:break-word;overflow-wrap:break-word;color:#0F172A;border-top:0;}
-.task-info--table tr:first-child th,.object-info--table tr:first-child th,.task-info--table tr:first-child td,.object-info--table tr:first-child td{border-top:0;padding-top:8px;}
+.task-info--table th,.object-info--table th{font-weight:500;text-align:left;color:#64748B;vertical-align:top;padding:4px 16px 4px 0;word-wrap:break-word;width:34%;border-top:0;}
+.task-info--table td,.object-info--table td{padding:4px 0;width:66%;word-wrap:break-word;overflow-wrap:break-word;color:#0F172A;border-top:0;}
+.task-info--table tr:first-child th,.object-info--table tr:first-child th,.task-info--table tr:first-child td,.object-info--table tr:first-child td{border-top:0;padding-top:4px;}
 .reminder-banner{background-color:#FFFBEB;border:1px solid #FDE68A;border-left:4px solid #F59E0B;border-radius:8px;padding:12px 14px;margin:12px 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#334155;line-height:1.5;width:100%;max-width:100%;box-sizing:border-box;}
 .reminder-banner strong{display:block;margin-bottom:4px;color:#0F172A;font-size:13px;font-weight:600;}
-.member-chip{display:inline-block;max-width:100%;margin:2px 4px 2px 0;padding:3px 8px;border-radius:4px;line-height:1.4;white-space:normal;word-wrap:break-word;overflow-wrap:break-word;box-sizing:border-box;font-size:12px;}
+.member-chip{display:inline-block;max-width:100%;margin:1px 4px 1px 0;padding:3px 8px;border-radius:4px;line-height:1.4;white-space:normal;word-wrap:break-word;overflow-wrap:break-word;box-sizing:border-box;font-size:12px;}
 .member-hierarchy{display:block;max-width:100%;margin:2px 0;box-sizing:border-box;}
 .classification-group{margin:6px 0;}
 .classification-label{color:#64748B;margin:0 0 4px 0;}
@@ -718,8 +718,8 @@ function notification_information_row($label, $value_html) {
 	if ($value_html === null || $value_html === '') {
 		return '';
 	}
-	return '<tr><th style="font-weight:500;text-align:left;color:#64748B;vertical-align:top;padding:8px 16px 8px 0;width:34%;word-wrap:break-word;">'.clean($label).'</th>'
-		.'<td style="padding:8px 0;width:66%;word-wrap:break-word;overflow-wrap:break-word;vertical-align:top;">'.$value_html.'</td></tr>';
+	return '<tr><th style="font-weight:500;text-align:left;color:#64748B;vertical-align:top;padding:4px 16px 4px 0;width:34%;word-wrap:break-word;">'.clean($label).'</th>'
+		.'<td style="padding:4px 0;width:66%;word-wrap:break-word;overflow-wrap:break-word;vertical-align:top;">'.$value_html.'</td></tr>';
 }
 
 /**
@@ -1012,8 +1012,8 @@ function notification_object_only_heading_html(ContentDataObject $object) {
 	$name = $object->getObjectName();
 	$link = $object->getViewUrl();
 	return '<div class="digest-object-heading object-type-name">'
-		.'<span class="digest-object-type">'.clean($type_name).'</span>'
-		.'<a class="digest-object-name object-name--link" href="'.clean($link).'">'.clean($name).'</a>'
+		.'<div class="digest-object-type" style="display:block;font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:#0F9D8C;font-weight:600;margin:0 0 4px 0;line-height:1.2;">'.clean($type_name).'</div>'
+		.'<a class="digest-object-name object-name--link" style="color:#1D4ED8;text-decoration:underline;font-weight:600;font-size:15px;" href="'.clean($link).'">'.clean($name).'</a>'
 		.'</div>';
 }
 

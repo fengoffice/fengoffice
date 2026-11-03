@@ -451,6 +451,13 @@ og.changeParametrizable = function(id){
 };
 
 og.validateReport = function(genid){
+	var nameInput = document.getElementById(genid + 'reportFormName');
+	if (nameInput && nameInput.value.trim() == '') {
+		alert(lang('report name required'));
+		nameInput.focus();
+		return false;
+	}
+
 	var conditions = $("#"+genid+" .condition-div");
 	for(var i=0; i < conditions.length; i++){
 		var is_del_el = document.getElementById('conditions[' + i + '][deleted]');
@@ -613,7 +620,11 @@ og.initReportActionMenus = function() {
 			e.stopPropagation();
 			var reportId = $(this).attr('data-report-id');
 			var url = $(this).attr('data-report-url');
-			if (reportId) {
+			var historyId = $(this).attr('data-report-history-id');
+			if (historyId) {
+				$('.report-actions-btn').popover('hide');
+				og.render_modal_form('', {c: 'object', a: 'view_history', params: {id: parseInt(historyId, 10)}});
+			} else if (reportId) {
 				og.openReportAction(null, parseInt(reportId, 10));
 			} else if (url) {
 				og.openReportAction(url);

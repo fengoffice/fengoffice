@@ -1,15 +1,31 @@
-# Long-lived, immutable cache ONLY for URLs that carry our ?rev= cache-buster
-# (see assets_revision() in application/functions.php). Plain CSS @import'd
-# files (e.g. website.css imports ~50 other .css by raw path, no query
-# string) never get a rev, so they must NOT get this header or they'd get
-# stuck cached for a year with no way to invalidate them.
-<IfModule mod_rewrite.c>
-	RewriteEngine On
-	RewriteCond %{QUERY_STRING} (^|&)rev=
-	RewriteRule \.(js|css)$ - [E=CACHE_BUSTED:1]
-</IfModule>
-<IfModule mod_headers.c>
-	<FilesMatch "\.(js|css)$">
-		Header set Cache-Control "public, max-age=31536000, immutable" env=CACHE_BUSTED
-	</FilesMatch>
-</IfModule>
+# Intentionally no Header/RewriteRule directives here.
+#
+# We previously shipped a long-lived "immutable" Cache-Control for URLs carrying our
+# ?rev= cache-buster (see assets_revision() in application/functions.php), scoped with
+# mod_rewrite + mod_headers so plain CSS @import'd files (no ?rev=) wouldn't get stuck
+# cached for a year. QA found that on any server where AllowOverride doesn't grant
+# FileInfo for this directory (e.g. "AllowOverride AuthConfig Limit"), Apache can't use
+# Header/RewriteRule in a .htaccess at all and returns 500 for every request under here
+# -- JS and CSS included -- regardless of <IfModule> wrapping, since that only checks
+# whether the module is loaded, not whether the directive is permitted. There is no way
+# to make that fail safely from inside a .htaccess: the override check happens at
+# config-parse time, before any of our conditions run.
+#
+# The ?rev= query string already busts the cache correctly on its own (that's what
+# fixes the "need a hard reload after deploy" problem); this file only ever added a
+# performance optimization on top of that, so it's not worth the regression risk here.
+#
+# If you control the server config (not just .htaccess) and want the optimization back,
+# add this to the <Directory> block for this path in the main Apache config instead --
+# directives placed there never need an AllowOverride grant:
+#
+#   <IfModule mod_rewrite.c>
+#   	RewriteEngine On
+#   	RewriteCond %{QUERY_STRING} (^|&)rev=
+#   	RewriteRule \.(js|css)$ - [E=CACHE_BUSTED:1]
+#   </IfModule>
+#   <IfModule mod_headers.c>
+#   	<FilesMatch "\.(js|css)$">
+#   		Header set Cache-Control "public, max-age=31536000, immutable" env=CACHE_BUSTED
+#   	</FilesMatch>
+#   </IfModule>

@@ -1793,6 +1793,28 @@ abstract class ContentDataObject extends ApplicationDataObject {
 	}
 
 
+	/**
+	 * Returns the error message to show when this object can't be reclassified because it is an
+	 * invoiced time entry or actual expense, or null when it can be reclassified.
+	 * Their classification defines their rate and cost, so it must stay as it was when they were invoiced.
+	 * Invoiced tasks are not included: they can still be reclassified.
+	 * Budgeted expenses are not included either: they never go into an invoice, their 'invoiced' status
+	 * is only a summary of their actual expenses (Expense::recalculateInvoicingStatus()) and they can still be edited.
+	 *
+	 * @return string|null
+	 */
+	function getInvoicedReclassifyError() {
+		if (!Plugins::instance()->isActivePlugin('income')) {
+			return null;
+		}
+
+		$ot_name = $this->getObjectTypeName();
+		if (!in_array($ot_name, array('timeslot', 'payment_receipt')) || $this->getColumnValue('invoicing_status') != 'invoiced') {
+			return null;
+		}
+
+		return lang('you cannot edit invoiced '.($ot_name == "timeslot" ? 'time entry' : 'actual expense'));
+	}
 
 
 
@@ -2543,30 +2565,51 @@ abstract class ContentDataObject extends ApplicationDataObject {
 		// main member's associated values (e.g. a project with many SOWs), so they are used in the associated dimensions
 		$inherited_member_ids = $this->getMemberIdsInheritedFromRelatedObject();
 
+		// Lookups below used to run inside the member × association × member loops, one query each.
+		// A user classified in hundreds of members never finished saving.
+		$advanced_core_active = Plugins::instance()->isActivePlugin('advanced_core');
+		$hidden_dim_in_form = array();
+
+		$form_classified_pairs = array();
+		foreach ($members as $m) {
+			$dim_id = $m->getDimensionId();
+			if (!array_key_exists($dim_id, $hidden_dim_in_form)) {
+				$hidden_dim_in_form[$dim_id] = $advanced_core_active && (bool) DimensionContentObjectOptions::getOptionValue($dim_id, $object_type_id, 'hide_member_selector_in_forms');
+			}
+			if (!$hidden_dim_in_form[$dim_id]) {
+				$form_classified_pairs[$dim_id . '_' . $m->getObjectTypeId()] = true;
+			}
+		}
+
+		$associations_by_type = array();
+		$object_member_by_pair = null;
+		$inherited_object_pairs = array();
+
+		$skipped_association_codes = array();
+		Hook::fire("skipped_associations_in_add_to_realted_members", array('members'=>$members), $skipped_association_codes);
+
 		foreach ($members as $member) {
-			// get normal associations
-			$associations = DimensionMemberAssociations::getAssociatations($member->getDimensionId(), $member->getObjectTypeId());
-			
-			
-			// get transitive associations - associations of parent member types
-			$transitive_associations = array();
-			$parent_mem_type_ids = DimensionObjectTypeHierarchies::getAllParentObjectTypeIds($member->getDimensionId(), $member->getObjectTypeId());
-			foreach ($parent_mem_type_ids as $pmem_type_id) {
-				$more_assocs = DimensionMemberAssociations::getAssociatations($member->getDimensionId(), $pmem_type_id);
-				foreach ($more_assocs as $a) {
-					$aconfig = $a->getConfig();
-					if (array_var($aconfig, 'autoclassify_in_property_member_by_child')) {
-						$transitive_associations[] = $a;
+			$type_key = $member->getDimensionId() . '_' . $member->getObjectTypeId();
+			if (!isset($associations_by_type[$type_key])) {
+				// get normal associations
+				$associations = DimensionMemberAssociations::getAssociatations($member->getDimensionId(), $member->getObjectTypeId());
+
+				// get transitive associations - associations of parent member types
+				$transitive_associations = array();
+				$parent_mem_type_ids = DimensionObjectTypeHierarchies::getAllParentObjectTypeIds($member->getDimensionId(), $member->getObjectTypeId());
+				foreach ($parent_mem_type_ids as $pmem_type_id) {
+					$more_assocs = DimensionMemberAssociations::getAssociatations($member->getDimensionId(), $pmem_type_id);
+					foreach ($more_assocs as $a) {
+						$aconfig = $a->getConfig();
+						if (array_var($aconfig, 'autoclassify_in_property_member_by_child')) {
+							$transitive_associations[] = $a;
+						}
 					}
 				}
+				$associations_by_type[$type_key] = array_merge($associations, $transitive_associations);
 			}
 			
-			$associations = array_merge($associations, $transitive_associations);
-			
-			$skipped_association_codes = array();
-			Hook::fire("skipped_associations_in_add_to_realted_members", array('members'=>$members), $skipped_association_codes);
-			
-			foreach ($associations as $a) {/* @var $a DimensionMemberAssociation */
+			foreach ($associations_by_type[$type_key] as $a) {/* @var $a DimensionMemberAssociation */
 				// skip the associations where we don't want to autoclassify the object
 				if (in_array($a->getCode(), $skipped_association_codes)) {
 					continue;
@@ -2577,56 +2620,41 @@ abstract class ContentDataObject extends ApplicationDataObject {
 				
 				// first of all: check if this object is already classified in a member of the associated dimension
 				// if so, then ignore this association, else continue with the process
-				$is_already_classified_in_assoc_dim = false;
-				// check in the members sent by the form
-				foreach ($members as $m) {
-
-					// if the user can't modify the associated member in the add/edit object form, then we must always inherit it from the main member
-					// mo matter if it is already classified in a member of the dimension
-					$hidden_dim_in_form = false;
-					if (Plugins::instance()->isActivePlugin('advanced_core')) {
-						$hidden_dim_in_form = DimensionContentObjectOptions::getOptionValue($m->getDimensionId(), $object_type_id, 'hide_member_selector_in_forms');
-					}
-					if (!$hidden_dim_in_form) {
-						if ($m->getDimensionId() == $a->getAssociatedDimensionMemberAssociationId() && $m->getObjectTypeId() == $a->getAssociatedObjectType()) {
-							$is_already_classified_in_assoc_dim = true;
-							break;
-						}
-					}
-				}
+				$assoc_pair = $a->getAssociatedDimensionMemberAssociationId() . '_' . $a->getAssociatedObjectType();
+				$is_already_classified_in_assoc_dim = isset($form_classified_pairs[$assoc_pair]);
 
 				if (!$is_already_classified_in_assoc_dim) {
-					// check in the members of the object in the database
-					$object_members = $this->getMembers();
+					// check in the members of the object in the database (first match only, same as the previous scan)
+					if ($object_member_by_pair === null) {
+						$object_member_by_pair = array();
+						foreach ($this->getMembers() as $m) {
+							$pair = $m->getDimensionId() . '_' . $m->getObjectTypeId();
+							if (!isset($object_member_by_pair[$pair])) {
+								$object_member_by_pair[$pair] = $m;
+							}
+							if (in_array($m->getId(), $inherited_member_ids)) {
+								$inherited_object_pairs[$pair] = true;
+							}
+						}
+					}
 
 					// keep a value inherited from the related object even if the dimension is hidden in the form
-					foreach ($object_members as $m) {
-						if ($m->getDimensionId() == $a->getAssociatedDimensionMemberAssociationId() && $m->getObjectTypeId() == $a->getAssociatedObjectType()
-							&& in_array($m->getId(), $inherited_member_ids)) {
-							$is_already_classified_in_assoc_dim = true;
-							break;
+					if (isset($inherited_object_pairs[$assoc_pair])) {
+						$is_already_classified_in_assoc_dim = true;
+
+					} else if (isset($object_member_by_pair[$assoc_pair])) {
+						$m = $object_member_by_pair[$assoc_pair];
+						$dim_id = $m->getDimensionId();
+						if (!array_key_exists($dim_id, $hidden_dim_in_form)) {
+							$hidden_dim_in_form[$dim_id] = $advanced_core_active && (bool) DimensionContentObjectOptions::getOptionValue($dim_id, $object_type_id, 'hide_member_selector_in_forms');
 						}
-					}
-				}
 
-				if (!$is_already_classified_in_assoc_dim) {
-					foreach ($object_members as $m) {
-						if ($m->getDimensionId() == $a->getAssociatedDimensionMemberAssociationId() && $m->getObjectTypeId() == $a->getAssociatedObjectType()) {
-
-							// if the user can't modify the associated member in the add/edit object form, then we must always inherit it from the main member
-							// mo matter if it is already classified in a member of the dimension
-							$hidden_dim_in_form = false;
-							if (Plugins::instance()->isActivePlugin('advanced_core')) {
-								$hidden_dim_in_form = DimensionContentObjectOptions::getOptionValue($m->getDimensionId(), $object_type_id, 'hide_member_selector_in_forms');
-							}
-							// --
-
-							if ($remove_previous_associated_members || $hidden_dim_in_form) {
-								ObjectMembers::removeObjectFromMembers($this, logged_user(), null, array($m->getId()));
-							} else {
-								$is_already_classified_in_assoc_dim = true;
-							}
-							break;
+						// if the user can't modify the associated member in the add/edit object form, then we must always inherit it from the main member
+						// mo matter if it is already classified in a member of the dimension
+						if ($remove_previous_associated_members || $hidden_dim_in_form[$dim_id]) {
+							ObjectMembers::removeObjectFromMembers($this, logged_user(), null, array($m->getId()));
+						} else {
+							$is_already_classified_in_assoc_dim = true;
 						}
 					}
 				}

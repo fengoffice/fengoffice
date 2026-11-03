@@ -2,6 +2,88 @@
 Changelog
 =========
 
+Since 4.2.1.1
+-----------------------------------
+fix(classification): keep invoiced time entries and actual expenses out of reclassification (#4407)
+fix(plugins): fix plugin updates after upgrading from 3.10.8, and MySQL 8.4 index syntax (#4412)
+
+Since 4.2.1.0
+-----------------------------------
+bugfix: production log warnings in weekly time view and cron jobs (#4375)
+Explain why an unclassified email cannot be deleted (#4376)
+fix(tasks): keep milestone group names intact when returning from a task (#4378)
+fix(project-reports): let users choose task order in the project price quote report (#4383)
+fix(advanced_core): keep subtype join when stripping expense item join from totals query (#4384)
+fix(advanced_billing): create later financial columns before early recalculation updates (#4387)
+fix(timeslots): allow reaching the estimate exactly, fix missing client-side lang keys (#4391)
+fix(templates): prevent fatal error when instantiating templates with milestones (#4403)
+fix(mail): remove quotes around subject in unclassified email delete message (#4405)
+
+Since 4.2.1.0
+-----------------------------------
+bugfix: production log warnings in weekly time view and cron jobs (#4375)
+Explain why an unclassified email cannot be deleted (#4376)
+fix(tasks): keep milestone group names intact when returning from a task (#4378)
+fix(project-reports): let users choose task order in the project price quote report (#4383)
+fix(advanced_core): keep subtype join when stripping expense item join from totals query (#4384)
+fix(advanced_billing): create later financial columns before early recalculation updates (#4387)
+fix(timeslots): allow reaching the estimate exactly, fix missing client-side lang keys (#4391)
+fix(templates): prevent fatal error when instantiating templates with milestones (#4403)
+
+Since 4.2.1.0-rc2
+-----------------------------------
+fix(tasks): total custom properties in tasks list groups and right-align numeric columns (#4371)
+fix(custom-properties): track icon position and fix width/margin regressions in HTML help popover (#4372)
+
+Since 4.2.1.0-rc1
+-----------------------------------
+fix(config): store the empty date instead of "-0001-11-30" in date config options (#4340)
+fix(seo): add robots noindex meta tag to every page layout (#4342)
+fix(timeslots): close gaps in the stop-time-entry-at-estimate check (#4343)
+fix(members): keep request parameters out of the member listing SQL (#4348)
+feature: Microsoft integrations test connection, secret expiration an…d editable settings (#4351)
+fix(overview): show display name of entity/site members in project overview (#4354)
+bugfix: add work buttons missing in task view when opened from the list (#4356)
+fix(tasks): copy task modal closed silently on save and showed no errors (#4359)
+fix(custom-properties): prevent duplicate properties on double save (#4360)
+fix(history): stop the view history count from scanning all application logs (#4364)
+fix(history): log only newly linked objects when saving an object's links (#4366)
+
+Since 4.2.1.0-beta4
+-----------------------------------
+fix(custom_properties): recalculate date CPs without blur and refresh caches after save (#4327)
+feat(quickbooks): allow excluding specific projects from the QuickBooks sync (#4328)
+fix(reporting): show percent completed in project custom reports (#4336)
+feat(reports): application logs, history and required name for custom reports (#4337)
+fix(assets): close QA-reported gaps in the ?rev= cache-busting rollout (#4339)
+
+Since 4.2.1.0-beta3
+-----------------------------------
+fix(custom_properties): recalculate date-based CPs as soon as the date is picked or typed, and refresh member/object CP form and list caches after saving properties
+feat(expenses2): add Vendor credit expense type with QuickBooks VendorCredit sync (backport #4212 to 4.2.1.x) (#4299)
+fix: resize and auto-size the HTML help popover (#4309)
+feat(allow_contacts_same_mail): plugin to let contacts reuse a user's email (#4310)
+Task globalink sow task workflows (#4301)
+fix(custom_properties): right-align numeric columns and save totals sum for amount type (#4314)
+bugfix: project not shown when selected in ungrouped Projects listing (#4316)
+
+Since 4.2.1.0-beta2
+-----------------------------------
+Task globalink sow issues (#4297)
+bugfix: user save hangs when classified in many members (#4311)
+
+Since 4.2.1.0-beta1
+-----------------------------------
+feat(notifications): product From name and tighter email header (#4287)
+
+Since 4.2.0.X
+-----------------------------------
+fix(mail): keep original case in email list previews (#4252)
+feat(advanced_core): calculate numeric custom properties from dates (#4258)
+feat(quickbooks): flag members that failed to sync and reserve synced project numbers (#4261)
+fix(quickbooks): prevent invoice sync error 6000 and cut invoice sync QBO calls ~13x (#4263)
+feat(quickbooks): sync members on creation and edition by default (#4264)
+fix(expenses2): hide internal expense columns from users (#4265)
 Since 4.2.0.2
 -----------------------------------
 fix(layout): keep the Back toolbar at button height on Windows (#4347)

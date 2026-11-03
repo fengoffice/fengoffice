@@ -466,6 +466,7 @@
 	'timeslots' => 'Tiempos de trabajo',
 	'cannot add worked time to parent tasks' => 'No se puede agregar tiempo trabajado a tareas padre',
 	'cannot add time task estimated hours reached' => 'No se puede agregar tiempo: esta tarea ya alcanzó sus horas estimadas',
+	'cannot add time task completed' => 'No se puede agregar tiempo: esta tarea ya está completada',
 	'timeslot' => 'Tiempo de trabajo',
 	'task timeslots' => 'Tiempos de trabajo de tareas',
 	'time timeslots' => 'Tiempos de trabajo generales',

@@ -36,25 +36,7 @@ og.MemberManager = function(config) {
 		this.fields.push('description');
 	}
 	
-	// prepare reader fields for any member type
-	var cp_names = [];
-  	for (ot_name in og.custom_properties_by_type) {
-		var cps = og.custom_properties_by_type[ot_name];
-		for (i=0; i<cps.length; i++) {
-	  		if (cps[i].member_cp && cps[i].code != 'color_special') {
-	  			cp_names.push('cp_' + cps[i].id);
-	  		}
-	  	}
-  	}
-	// add the customer's related contact custom properties to the grid fields
-	if (this.object_type_name == 'customer') {
-		var contact_cps = og.custom_properties_by_type['contact'];
-		if (typeof contact_cps == 'undefined') contact_cps = [];
-		for (i=0; i<contact_cps.length; i++) {
-			cp_names.push('cp_' + contact_cps[i].id);
-		}
-	}
-  	this.fields = this.fields.concat(cp_names);
+	this.fields = this.fields.concat(this.getMemberCpFieldNames());
 	
   	// add associated dimensions fields 
   	var dim_assocs = [];
@@ -493,52 +475,7 @@ og.MemberManager = function(config) {
 
 	
 	
-	// custom property columns
-	var cps = og.custom_properties_by_type[this.object_type_name] ? og.custom_properties_by_type[this.object_type_name] : [];
-	for (i=0; i<cps.length; i++) {
-		if (!parseInt(cps[i].disabled) && cps[i].code != 'color_special') {
-			let data_index = 'cp_' + cps[i].id;
-			if (!og.saveMemberTypeCustomProperties && cps[i].code == 'description_special') {
-				data_index = 'description';
-			}
-			
-			cm_info.push({
-				id: 'cp_' + cps[i].id,
-				hidden: parseInt(cps[i].show_in_lists) == 0,
-				header: cps[i].name,
-				dataIndex: data_index,
-				align: cps[i].cp_type=='numeric' ? 'right' : 'left',
-				sortable: true,
-				//renderer: og.clean
-				renderer: cps[i].cp_type === 'url' ? function(value) {
-					if (!value) return '';
-					var url = value;
-					if (!/^https?:\/\//i.test(value)) {
-						url = "https://" + value;
-					}
-					return '<a href="' + url + '" target="_blank">' + url + '</a>';
-				} : null
-			});
-		}
-	}
-	// add the customer's related contact custom properties to the grid column model
-	if (this.object_type_name == 'customer') {
-		// client contact custom property columns
-		var cps = og.custom_properties_by_type['contact'] ? og.custom_properties_by_type['contact'] : [];
-		for (i=0; i<cps.length; i++) {
-			if (!parseInt(cps[i].disabled)) {
-				cm_info.push({
-					id: 'cp_' + cps[i].id,
-					hidden: parseInt(cps[i].show_in_lists) == 0,
-					header: cps[i].name,
-					dataIndex: 'cp_' + cps[i].id,
-					align: cps[i].cp_type=='numeric' ? 'right' : 'left',
-					sortable: true,
-					//renderer: og.clean
-				});
-			}
-		}
-	}
+	cm_info = cm_info.concat(this.buildCustomPropertyColumns());
 	
 	// add associated dimensions fields 
   	var dim_assocs = [];
@@ -815,6 +752,101 @@ og.MemberManager = function(config) {
 };
 
 Ext.extend(og.MemberManager, Ext.grid.GridPanel, {
+	getMemberCpFieldNames: function() {
+		var cp_names = [];
+		for (var ot_name in og.custom_properties_by_type) {
+			var cps = og.custom_properties_by_type[ot_name];
+			if (!cps) continue;
+			for (var i=0; i<cps.length; i++) {
+				if (cps[i].member_cp && cps[i].code != 'color_special') {
+					cp_names.push('cp_' + cps[i].id);
+				}
+			}
+		}
+		if (this.object_type_name == 'customer') {
+			var contact_cps = og.custom_properties_by_type['contact'] || [];
+			for (var i=0; i<contact_cps.length; i++) {
+				cp_names.push('cp_' + contact_cps[i].id);
+			}
+		}
+		return cp_names;
+	},
+	buildCustomPropertyColumns: function() {
+		var cols = [];
+		var url_renderer = function(value) {
+			if (!value) return '';
+			var url = value;
+			if (!/^https?:\/\//i.test(value)) {
+				url = "https://" + value;
+			}
+			return '<a href="' + url + '" target="_blank">' + url + '</a>';
+		};
+		var cps = og.custom_properties_by_type[this.object_type_name] || [];
+		for (var i=0; i<cps.length; i++) {
+			if (!parseInt(cps[i].disabled) && cps[i].code != 'color_special') {
+				var data_index = 'cp_' + cps[i].id;
+				if (!og.saveMemberTypeCustomProperties && cps[i].code == 'description_special') {
+					data_index = 'description';
+				}
+				cols.push({
+					id: 'cp_' + cps[i].id,
+					hidden: parseInt(cps[i].show_in_lists) == 0,
+					header: cps[i].name,
+					dataIndex: data_index,
+					align: (cps[i].cp_type=='numeric' || cps[i].cp_type=='amount') ? 'right' : 'left',
+					sortable: true,
+					renderer: cps[i].cp_type === 'url' ? url_renderer : null
+				});
+			}
+		}
+		if (this.object_type_name == 'customer') {
+			var contact_cps = og.custom_properties_by_type['contact'] || [];
+			for (var i=0; i<contact_cps.length; i++) {
+				if (!parseInt(contact_cps[i].disabled)) {
+					cols.push({
+						id: 'cp_' + contact_cps[i].id,
+						hidden: parseInt(contact_cps[i].show_in_lists) == 0,
+						header: contact_cps[i].name,
+						dataIndex: 'cp_' + contact_cps[i].id,
+						align: (contact_cps[i].cp_type=='numeric' || contact_cps[i].cp_type=='amount') ? 'right' : 'left',
+						sortable: true
+					});
+				}
+			}
+		}
+		return cols;
+	},
+	reloadCustomPropertyDefinition: function() {
+		var kept = [];
+		for (var i=0; i<this.fields.length; i++) {
+			if (String(this.fields[i]).indexOf('cp_') !== 0) {
+				kept.push(this.fields[i]);
+			}
+		}
+		this.fields = kept.concat(this.getMemberCpFieldNames());
+		if (this.store && this.store.reader) {
+			this.store.reader.recordType = Ext.data.Record.create(this.fields);
+			if (this.store.reader.meta) {
+				this.store.reader.meta.fields = this.fields;
+			}
+			delete this.store.reader.ef;
+		}
+		var cm = this.getColumnModel ? this.getColumnModel() : null;
+		if (cm && cm.config) {
+			for (var i=cm.config.length-1; i>=0; i--) {
+				if (cm.config[i].id && String(cm.config[i].id).indexOf('cp_') == 0) {
+					cm.config.splice(i, 1);
+				}
+			}
+			var new_cols = this.buildCustomPropertyColumns();
+			for (var j=0; j<new_cols.length; j++) {
+				cm.config.push(new_cols[j]);
+			}
+			cm.fireEvent('configchange');
+			$("#"+this.id+" .x-panel-body").css('height', '100%');
+		}
+		this.load();
+	},
 	load: function(params) {
 		
 		if (!params) params = {};

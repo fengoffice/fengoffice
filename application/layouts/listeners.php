@@ -730,59 +730,58 @@ og.eventManager.addListener('member parent changed',
 
 og.eventManager.addListener('reload custom property definition', 
 	function (event_data) {
+		if (og.advanced_core && typeof og.advanced_core.load_object_type_name_formulas === 'function') {
+			og.advanced_core.load_object_type_name_formulas();
+		}
 		og.openLink(og.getUrl('object', 'get_cusotm_property_columns'), {
 			callback: function(success, data){
 				if (typeof data.properties != 'undefined' && !(data.properties instanceof Array )) {
 					og.custom_properties_by_type = data.properties;
 
-					var type_name = event_data.ot.name;
-					if (og.custom_properties_by_type[type_name]) {
-						var man_id = type_name + "-manager";
-						var man = Ext.getCmp(man_id);
-						if (!man) {
-							man_id = type_name + "s-manager";
-							man = Ext.getCmp(man_id);
-						}
-						if (man) {
-							var cm = man.getColumnModel();
-							if (cm && cm.config) {
-								
-								// remove all custom property columns
-								for (var i=cm.config.length-1; i>=0; i--) {
-									if (cm.config[i].id && cm.config[i].id.indexOf("cp_") == 0) {
-										cm.config.splice(i, 1);
-									}
-								}
-								
-								// add new columns for all available custom properties
-								man.hiddenColumnIds = [];
-								for (var j=0; j<og.custom_properties_by_type[type_name].length; j++) {
-									var cp = og.custom_properties_by_type[type_name][j];
-									var is_hidden = parseInt(cp.show_in_lists) == 0;
-									if (is_hidden) {
-										man.hiddenColumnIds.push('cp_' + cp.id);
-									}
-									cm.config.push({
-										id: 'cp_' + cp.id,
-										hidden: is_hidden,
-										header: cp.name,
-										align: cp.cp_type=='numeric' ? 'right' : 'left',
-										dataIndex: 'cp_' + cp.id,
-										sortable: true,
-										renderer: og.clean
-									});
-								}
-								
-								// reload column model configuration
-								cm.fireEvent('configchange');
-								
-								// ensure that grid height is 100%
-								$("#"+man_id+" .x-panel-body").css('height', '100%');
-								
-								// reload grid
-								man.load();
+					var type_name = event_data && event_data.ot ? event_data.ot.name : '';
+					if (!type_name) {
+						return;
+					}
+
+					if (Ext.ComponentMgr && Ext.ComponentMgr.all && Ext.ComponentMgr.all.each) {
+						Ext.ComponentMgr.all.each(function(cmp) {
+							if (cmp && cmp.id && String(cmp.id).indexOf('member-manager-') === 0
+									&& cmp.object_type_name === type_name
+									&& typeof cmp.reloadCustomPropertyDefinition === 'function') {
+								cmp.reloadCustomPropertyDefinition();
+							}
+						});
+					}
+
+					var manager = Ext.getCmp(type_name + "-manager") || Ext.getCmp(type_name + "s-manager");
+					var cm = manager && manager.getColumnModel ? manager.getColumnModel() : null;
+					if (cm && cm.config) {
+						for (var i=cm.config.length-1; i>=0; i--) {
+							if (cm.config[i].id && cm.config[i].id.indexOf("cp_") == 0) {
+								cm.config.splice(i, 1);
 							}
 						}
+						manager.hiddenColumnIds = [];
+						var type_cps = og.custom_properties_by_type[type_name] || [];
+						for (var j=0; j<type_cps.length; j++) {
+							var cp = type_cps[j];
+							var is_hidden = parseInt(cp.show_in_lists) == 0;
+							if (is_hidden) {
+								manager.hiddenColumnIds.push('cp_' + cp.id);
+							}
+							cm.config.push({
+								id: 'cp_' + cp.id,
+								hidden: is_hidden,
+								header: cp.name,
+								align: (cp.cp_type=='numeric' || cp.cp_type=='amount') ? 'right' : 'left',
+								dataIndex: 'cp_' + cp.id,
+								sortable: true,
+								renderer: og.clean
+							});
+						}
+						cm.fireEvent('configchange');
+						$("#"+manager.id+" .x-panel-body").css('height', '100%');
+						manager.load();
 					}
 				}
 			}

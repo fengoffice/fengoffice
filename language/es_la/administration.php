@@ -57,8 +57,7 @@
 	'config option name show images in document notifications' => 'Adjuntar imágenes al contenido de notificaciones',
 	'config option name notifications_add_members_in_subject' => 'Agregar la clasificación del objeto en el asunto del correo para las dimensiones',
 	'config option name notification_from_name' => 'Nombre del emisor',
-	'config option desc notification_from_name' => 'Nombre que aparece en el From de todos los emails de notificación. Déjelo vacío para usar el valor por defecto (“Gestor de notificaciones”). Las notificaciones siempre usan este nombre con la dirección SMTP / noreply — nunca la persona que editó el objeto.',
-	'notification from name default' => 'Gestor de notificaciones',
+	'config option desc notification_from_name' => 'Nombre que aparece en el From de todos los emails de notificación. Déjelo vacío para usar el valor por defecto (“EVX Software notifications” / “Feng Office notifications”). Las notificaciones siempre usan este nombre con la dirección SMTP / noreply — nunca la persona que editó el objeto.',
 	'config option name notification_information_fields' => 'Campos de información en notificaciones',
 	'config option desc notification_information_fields' => 'Elija qué propiedades se muestran en el bloque de información de los emails de notificación para cada tipo de objeto.',
 	'config option name show company logo in notifications' => 'Adjuntar el logo de la organización al contenido de notificaciones',
@@ -730,5 +729,7 @@
 
 	'weekly_view_display_range' => 'En la o las semanas para el rango de fechas',
 	'weekly_view_display_due_date' => 'Solamente en la semana del vencimiento',
-
+	'expired' => 'Vencido',
+	'expires today' => 'Vence hoy',
+	'expires in x days' => 'Vence en {0} días',
 ); ?>

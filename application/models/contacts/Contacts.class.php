@@ -149,7 +149,7 @@ class Contacts extends BaseContacts {
 	 * @param string $email
 	 * @return Contact
 	 */
-	static function getByEmailCheck($email, $id_contact = 0, $contact_type = '') {
+	static function getByEmailCheck($email, $id_contact = 0, $contact_type = '', $exclude_users = false) {
 
 		if (is_null($email) || $email == '') return null;
 		
@@ -160,8 +160,10 @@ class Contacts extends BaseContacts {
 			$contact_type_str = " AND is_company=1";
 		}
 		
+		$user_type_str = $exclude_users ? " AND user_type=0" : "";
+
 		$contact_email = Contacts::instance()->findOne(array(
-			'conditions' => array("`email_address` = ? AND `contact_id` <> ? $contact_type_str", $email, $id_contact),
+			'conditions' => array("`email_address` = ? AND `contact_id` <> ? $contact_type_str $user_type_str", $email, $id_contact),
 			'join' => array(
 				'table' => ContactEmails::instance()->getTableName(),
 				'jt_field' => 'contact_id',
@@ -535,8 +537,12 @@ class Contacts extends BaseContacts {
 			if ($object instanceof Contact) {
 				$contact_type = $object->getIsCompany() ? 'company' : 'contact';
 			}
-			$user_with_same_mail = Contacts::getByEmailCheck(trim($attributes['email']), $id, $contact_type);
-		
+			// let plugins exclude users from this comparison, e.g. a client that wants a contact/company
+			// to be allowed to reuse an email already in use by a user account
+			$exclude_users_from_email_check = false;
+			Hook::fire('contact_email_uniqueness_exclude_users', array('contact_type' => $contact_type, 'id' => $id), $exclude_users_from_email_check);
+			$user_with_same_mail = Contacts::getByEmailCheck(trim($attributes['email']), $id, $contact_type, $exclude_users_from_email_check);
+
 			// Verificamos si se permiten duplicados para contactos
 			if ($user_with_same_mail && config_option('allow_duplicated_contact_emails')) {
 				$user_with_same_mail = null;

@@ -2,6 +2,7 @@
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Frameset//EN" "https://www.w3.org/TR/html4/frameset.dtd">
 <html>
   <head>
+    <meta name="robots" content="noindex">
     <title><?php echo get_page_title() ?></title>
 <?php $favicon_name = 'favicon.ico';
 	Hook::fire('change_favicon', null, $favicon_name);?>

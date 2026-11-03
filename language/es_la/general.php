@@ -431,7 +431,8 @@
 	'user doesnt have permissions in' => 'Sin permisos en',
 	'drag to right to remove permissions' => 'Arrastre un elemento hacia el panel de la derecha para quitar permisos',
 	'drag to left to add permissions' => 'Arrastre un elemento hacia el panel de la izquierda para otorgar permisos',
-	
+	'permissions saving in background' => 'Los permisos que acaba de guardar todavía se están aplicando en segundo plano. Esto puede tardar unos segundos - por favor intente nuevamente en breve.',
+
 	'before this year' => 'Previo a este año',
 	'this year (before last month)' => 'Este año (previo al mes pasado)',
 	'last month' => 'Mes pasado',

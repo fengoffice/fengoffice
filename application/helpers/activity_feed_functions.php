@@ -76,6 +76,30 @@ function activity_feed_icon_for_action($action) {
 }
 
 /**
+ * Whether an ApplicationLog is a relation_* entry (added/edited/removed) caused by a time entry,
+ * e.g. a timeslot assigned to a task. Those entries live on the related object (the task) and keep
+ * the id of the log that triggered them in log_data, whose object is the timeslot.
+ *
+ * @param ApplicationLog $activity
+ * @return bool
+ */
+function activity_feed_is_timeslot_relation_log($activity) {
+	if (!in_array($activity->getAction(), array(
+		ApplicationLogs::ACTION_RELATION_ADDED,
+		ApplicationLogs::ACTION_RELATION_EDITED,
+		ApplicationLogs::ACTION_RELATION_REMOVED,
+	))) {
+		return false;
+	}
+
+	$related_log = ApplicationLogs::instance()->findById($activity->getLogData());
+	if (!$related_log instanceof ApplicationLog) {
+		return false;
+	}
+	return Objects::findObject($related_log->getRelObjectId()) instanceof Timeslot;
+}
+
+/**
  * Data provider for the activity_feed widget (see dimension_widget.php for the
  * generic feed shell that calls this). Reuses ApplicationLogs::getLastActivities()
  * — the same core query the previous activity_feed implementation used, so permission
@@ -113,6 +137,10 @@ function activity_feed_data_provider($limit, $filter_values) {
 
 		$has_any_activity = true;
 		if ($user_id_filter > 0 && $activity->getCreatedById() != $user_id_filter) continue;
+
+		// "added the time entry X to the task" is logged on the task (relation_*), not on the
+		// timeslot, so it has to be recognized through the log that triggered the relation.
+		if (!$show_time_entries && activity_feed_is_timeslot_relation_log($activity)) continue;
 
 		$member_deleted = false;
 		if ($activity->getMemberId()) {

@@ -1738,7 +1738,7 @@ class Notifier {
 
 		$sender_name = trim((string) config_option("notification_from_name"));
 		if ($sender_name === "") {
-			$sender_name = lang('notification from name default');
+			$sender_name = notification_from_name_default();
 		}
 
 		$from_address = trim((string) config_option("smtp_address"));

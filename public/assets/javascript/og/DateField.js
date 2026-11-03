@@ -4,7 +4,8 @@ og.DateField = function(config) {
 	Ext.apply(this, config, {
 		format: og.preferences['date_format'],
 		altFormats: lang('date format alternatives'),
-		width: 120
+		width: 120,
+		enableKeyEvents: true
 	});
 	
 	og.DateField.superclass.constructor.call(this, config);
@@ -13,6 +14,29 @@ og.DateField = function(config) {
 
 
 Ext.extend(og.DateField, Ext.form.DateField,{
+	// Ext 2.2 DateField only setValue() on picker select and fires change on blur.
+	// Calculated CPs (and any other change listener) need the new value immediately.
+	menuListeners : {
+		select: function(m, d){
+			var old = this.getValue();
+			this.setValue(d);
+			this.startValue = this.getValue();
+			this.fireEvent('select', this, d);
+			if (String(d) !== String(old)) {
+				this.fireEvent('change', this, d, old);
+			}
+		},
+		show : function(){
+			this.onFocus();
+		},
+		hide : function(){
+			this.focus.defer(10, this);
+			var ml = this.menuListeners;
+			this.menu.un("select", ml.select, this);
+			this.menu.un("show", ml.show, this);
+			this.menu.un("hide", ml.hide, this);
+		}
+	},
 	onTriggerClick : function(){
         if(this.disabled){
             return;

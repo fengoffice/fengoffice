@@ -1550,18 +1550,23 @@ class PaellaUpgradeScript extends ScriptUpgraderScript {
 			";
 
 			// Add index to member_property_members to improve member list performance
-			$upgrade_script .= "
-				ALTER TABLE ".$t_prefix."member_property_members
-  				ADD INDEX IF NOT EXISTS idx_property_assoc (property_member_id, association_id);
-			";
+			// (checked here because MySQL does not support ADD INDEX IF NOT EXISTS, only MariaDB does)
+			if (!$this->checkKeyExists($t_prefix."member_property_members", "idx_property_assoc", $this->database_connection)) {
+				$upgrade_script .= "
+					ALTER TABLE ".$t_prefix."member_property_members
+					ADD INDEX idx_property_assoc (property_member_id, association_id);
+				";
+			}
 
 			// Add covering index for reverse-direction association joins in grouped member listing.
 			// The optimizer needs (association_id, property_member_id, member_id) to avoid full
 			// association scans when STRAIGHT_JOIN drives from fo_members as the outer loop.
-			$upgrade_script .= "
-				ALTER TABLE ".$t_prefix."member_property_members
-				ADD INDEX IF NOT EXISTS idx_assoc_property_member (association_id, property_member_id, member_id);
-			";
+			if (!$this->checkKeyExists($t_prefix."member_property_members", "idx_assoc_property_member", $this->database_connection)) {
+				$upgrade_script .= "
+					ALTER TABLE ".$t_prefix."member_property_members
+					ADD INDEX idx_assoc_property_member (association_id, property_member_id, member_id);
+				";
+			}
 
 
 		}

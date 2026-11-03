@@ -1,6 +1,6 @@
 <?php
 	if (!isset($genid)) $genid = gen_id();
-	
+
 	$null=null; Hook::fire('perm_group_edit_render_top_inputs', array('genid' => $genid, 'group' => $group), $null);
 ?>
 

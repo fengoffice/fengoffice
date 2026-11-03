@@ -54,6 +54,7 @@
 		// means this job already ran and the batch is being retried after a crash. Re-running it
 		// would feed save_permissions() empty payloads and rewrite the group from nothing.
 		if (!is_file($permissions_filename)) {
+			clear_user_permissions_saving_marker($pg_id);
 			continue;
 		}
 
@@ -224,6 +225,10 @@
 		} catch (Exception $e) {
 			// One failing permission group must not cost the remaining ones in the batch.
 			Logger::log("Error saving user permissions for permission group $pg_id: ".$e->getMessage()."\n".$e->getTraceAsString());
+		} finally {
+			// Unblock the permissions editor regardless of outcome: on success the fresh data is
+			// there to show, and on failure the old data is still there and correct to show.
+			clear_user_permissions_saving_marker($pg_id);
 		}
 	}
 

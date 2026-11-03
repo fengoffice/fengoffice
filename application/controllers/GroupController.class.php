@@ -191,41 +191,55 @@ class GroupController extends ApplicationController {
 				$group->setFromAttributes($group_data);
 				DB::beginWork();
 				$group->save();
-				
+
 				// set permissions
 				$pg_id = $group->getId();
 				//save_permissions($pg_id);
-				$gr_users = $group->getUsers();
+
+				// A prior save for this group is still being applied in the background. Group
+				// membership decides who receives this group's permissions, so changing it now -
+				// same as changing the permissions form itself - would leave whoever gets added
+				// without the permissions they should have, with nothing to show for it. Skip both
+				// and only save the group's own fields (e.g. name).
+				$permissions_locked = is_user_permissions_saving($pg_id);
 				$gr_users_ids = array();
-				if ($post_users = array_var($_POST, 'user')) {
-					foreach ($post_users as $user_id => $val){
-						if ($val == '1' && is_numeric($user_id)) {
-							$gr_users_ids[] = $user_id;
+
+				if (!$permissions_locked) {
+					$gr_users = $group->getUsers();
+					if ($post_users = array_var($_POST, 'user')) {
+						foreach ($post_users as $user_id => $val){
+							if ($val == '1' && is_numeric($user_id)) {
+								$gr_users_ids[] = $user_id;
+							}
+						}
+					}
+					foreach ($gr_users as $us){
+						if(!in_array($us->getId(), $gr_users_ids)){
+							$gr_users_ids[] = $us->getId();
+						}
+					}
+
+					// save users
+					ContactPermissionGroups::instance()->delete("`permission_group_id` = $pg_id");
+					if ($users = array_var($_POST, 'user')) {
+						foreach ($users as $user_id => $val){
+							if ($val=='1' && is_numeric($user_id) && (Contacts::instance()->findById($user_id) instanceof Contact)) {
+								$cpg = new ContactPermissionGroup();
+								$cpg->setPermissionGroupId($pg_id);
+								$cpg->setContactId($user_id);
+								$cpg->save();
+							}
 						}
 					}
 				}
-				foreach ($gr_users as $us){
-					if(!in_array($us->getId(), $gr_users_ids)){
-						$gr_users_ids[] = $us->getId();
-					}
-				}
-				
-				// save users
-				ContactPermissionGroups::instance()->delete("`permission_group_id` = $pg_id");
-				if ($users = array_var($_POST, 'user')) {
-					foreach ($users as $user_id => $val){
-						if ($val=='1' && is_numeric($user_id) && (Contacts::instance()->findById($user_id) instanceof Contact)) {
-							$cpg = new ContactPermissionGroup();
-							$cpg->setPermissionGroupId($pg_id);
-							$cpg->setContactId($user_id);
-							$cpg->save();
-						}
-					}
-				}
-				
+
 				//ApplicationLogs::createLog($group, ApplicationLogs::ACTION_EDIT);
 				DB::commit();
-				flash_success(lang('success edit group', $group->getName()));
+				if ($permissions_locked) {
+					flash_error(lang('permissions saving in background'));
+				} else {
+					flash_success(lang('success edit group', $group->getName()));
+				}
 				ajx_current("back");
 
 			} catch(Exception $e) {
@@ -233,11 +247,13 @@ class GroupController extends ApplicationController {
 				tpl_assign('error', $e);
 				return;
 			}
-			
-			try {
-				save_user_permissions_background(logged_user(), $pg_id, false, $gr_users_ids);
-			} catch(Exception $e) {
-				tpl_assign('error', $e);
+
+			if (!$permissions_locked) {
+				try {
+					save_user_permissions_background(logged_user(), $pg_id, false, $gr_users_ids);
+				} catch(Exception $e) {
+					tpl_assign('error', $e);
+				}
 			}
 	
 		}

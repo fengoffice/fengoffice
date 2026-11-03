@@ -105,7 +105,7 @@ if (strlen($loc) > 2) $loc = substr($loc, 0, 2);
                                             if ($task->isNew()) {
                                                 if (array_var($task_data, 'is_template', false)) {
                                                     echo lang('new task template');
-                                                } else if (isset($base_task) && $base_task instanceof ProjectTask) {
+                                                } else if (isset($base_task) && $base_task instanceof ProjectTask && !(array_var($task_data, 'copyId', 0) > 0)) {
                                                     echo lang('new task from template');
                                                 } else {
                                                     echo $object->getAddEditFormTitle();

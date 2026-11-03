@@ -7,8 +7,10 @@ $report_id = $report->getId();
 $can_edit = $report->canEdit(logged_user());
 $can_delete = $report->canDelete(logged_user());
 $can_copy = !$report->getFunctionUrl() && $can_edit;
+// same rule as the history of time entries
+$can_view_history = logged_user()->isAdminGroup();
 
-if (!$can_edit && !$can_delete && !$can_copy) return;
+if (!$can_edit && !$can_delete && !$can_copy && !$can_view_history) return;
 
 $template_id = 'reportActionsTemplate' . $report_id;
 $edit_url = $report->getFunctionUrl()
@@ -28,6 +30,11 @@ $edit_url = $report->getFunctionUrl()
 				<?php if ($can_copy) { ?>
 				<li>
 					<a href="#" class="coViewAction ico-copy report-action-link" data-report-url="<?php echo htmlspecialchars(get_url('reporting', 'clone_custom_report', array('id' => $report_id)), ENT_QUOTES, 'UTF-8') ?>"><?php echo lang('copy') ?></a>
+				</li>
+				<?php } ?>
+				<?php if ($can_view_history) { ?>
+				<li>
+					<a href="#" class="coViewAction ico-history report-action-link" data-report-history-id="<?php echo (int)$report_id ?>"><?php echo lang('view history') ?></a>
 				</li>
 				<?php } ?>
 				<?php if ($can_delete) { ?>

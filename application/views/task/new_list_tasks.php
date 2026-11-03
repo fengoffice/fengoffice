@@ -448,6 +448,18 @@ ogTasks.cp_disabled_by_subtype = <?php echo json_encode(isset($cp_disabled_by_su
 			return ogTasks.userPreferences['tasksShowCP_'+cp_id] == 1;
 		}
 	});
+
+	Handlebars.registerHelper('isTasksColumnCPNumeric', function (cp_id) {
+		if (ogTasks && ogTasks.custom_properties) {
+			for (var i in ogTasks.custom_properties) {
+				var cp = ogTasks.custom_properties[i];
+				if (typeof(cp) == 'object' && cp.id == cp_id) {
+					return cp.type == 'numeric' || cp.type == 'amount';
+				}
+			}
+		}
+		return false;
+	});
 	
 </script>
 <?php 

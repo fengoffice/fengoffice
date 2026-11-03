@@ -678,6 +678,7 @@ addLangs({
   'true': 'Verdadero',
   'false': 'Falso',
   'ends with': 'Termina en',
+  'report name required': 'El nombre del reporte es requerido',
   'start with': 'Comienza con',
   'report cols not selected': 'No hay columnas seleccionadas para el reporte',
   'no report conditions': 'No hay condiciones para el reporte',

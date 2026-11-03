@@ -78,26 +78,45 @@
 
 
   		static function addObjectToMembers($object_id, $members_array){
-  			
-  			foreach ($members_array as $member){
-  				$values = "(".$object_id.",".$member->getId().",0)";
-  				DB::execute("INSERT INTO ".TABLE_PREFIX."object_members (object_id,member_id,is_optimization) VALUES $values ON DUPLICATE KEY UPDATE object_id=object_id");
-  			}
-  			
-  			foreach ($members_array as $member){
-  				$parents = $member->getAllParentMembersInHierarchy(false, false);
-  				$stop = false;
-  				foreach ($parents as $parent){
-  					if (!$stop){
-	  					$exists = self::instance()->findOne(array("conditions" => array("`object_id` = ? AND `member_id` = ? ", $object_id, $parent->getId())))!= null;
-	  					if (!$exists){
-	  						$values = "(".$object_id.",".$parent->getId().",1)";
-  							DB::execute("INSERT INTO ".TABLE_PREFIX."object_members (object_id,member_id,is_optimization) VALUES $values ON DUPLICATE KEY UPDATE object_id=object_id");
-	  					}
-	  					else $stop = true;	
-  					} 
-  				}
-  			}
+			if (!is_array($members_array) || count($members_array) == 0) return;
+
+			$object_id = (int)$object_id;
+			$direct_values = array();
+			$member_ids = array();
+			foreach ($members_array as $member){
+				$member_id = (int)$member->getId();
+				$direct_values[] = "(".$object_id.",".$member_id.",0)";
+				$member_ids[] = $member_id;
+			}
+			foreach (array_chunk($direct_values, 500) as $chunk) {
+				DB::execute("INSERT INTO ".TABLE_PREFIX."object_members (object_id,member_id,is_optimization) VALUES ".implode(',', $chunk)." ON DUPLICATE KEY UPDATE object_id=object_id");
+			}
+
+			$existing_rows = DB::executeAll("SELECT member_id FROM ".TABLE_PREFIX."object_members WHERE object_id=".$object_id);
+			$existing = array();
+			if (is_array($existing_rows)) {
+				foreach (array_flat($existing_rows) as $existing_id) {
+					if (is_numeric($existing_id)) $existing[(int)$existing_id] = true;
+				}
+			}
+
+			$parent_of = Members::getParentMemberIdMap($member_ids);
+			$optimization_values = array();
+			foreach ($member_ids as $member_id) {
+				$seen_member_ids = array($member_id => true);
+				$parent_id = isset($parent_of[$member_id]) ? (int)$parent_of[$member_id] : 0;
+				while ($parent_id > 0 && !isset($seen_member_ids[$parent_id])) {
+					$seen_member_ids[$parent_id] = true;
+					// Stop at the first parent that already classifies the object, same as the previous per-parent lookup.
+					if (isset($existing[$parent_id])) break;
+					$optimization_values[] = "(".$object_id.",".$parent_id.",1)";
+					$existing[$parent_id] = true;
+					$parent_id = isset($parent_of[$parent_id]) ? (int)$parent_of[$parent_id] : 0;
+				}
+			}
+			foreach (array_chunk($optimization_values, 500) as $chunk) {
+				DB::execute("INSERT INTO ".TABLE_PREFIX."object_members (object_id,member_id,is_optimization) VALUES ".implode(',', $chunk)." ON DUPLICATE KEY UPDATE object_id=object_id");
+			}
   		}
   		
   		

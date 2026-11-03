@@ -61,7 +61,7 @@
 <tbody id="ogTasksPanelGroup{{group.group_id}}Totals">
   <tr id="" class="task-list-row-template task-list-group-totals-template">
     {{#each  total_cols}}
-      <td class="{{{this.id}}}">{{{this.text}}}</td>
+      <td class="{{{this.id}}} {{this.css_class}}">{{{this.text}}}</td>
     {{/each }}
   </tr>
   {{#if draw_options.showMore}}
@@ -200,7 +200,7 @@
   {{/if}}
 
   {{#each row_total_cols}}
-  <td class="task-date-container">
+  <td class="task-date-container right">
     <span class="nobr" style='color: {{color}};'>
       {{{text}}}
     </span>
@@ -225,7 +225,7 @@
   {{#each task.custom_properties}}
 
 	{{#if (isTasksColumnCPVisible id)}}
-		<td class="task-cp-container" data-editable="cp_{{id}}" data-cp-id="{{id}}">
+		<td class="task-cp-container {{#if (isTasksColumnCPNumeric id)}}right{{/if}}" data-editable="cp_{{id}}" data-cp-id="{{id}}">
 			<span class="break-word task-cp-content">
 				{{{value}}}
 			</span>
@@ -298,7 +298,7 @@
         {{#if can_add_timeslots}}
           {{#if task.estimated_hours_limit_reached}}
           <a class="internalLink task-single-div" href="#" onclick="return false;">
-            <div title="{{lang 'cannot add time task estimated hours reached'}}" class="ogTasksTimeClock play task-action-icon disabled">
+            <div title="{{lang task.cannot_add_time_lang_key}}" class="ogTasksTimeClock play task-action-icon disabled">
               <div class="icon-timer"></div>
             </div>
           </a>

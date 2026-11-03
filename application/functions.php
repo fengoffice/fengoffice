@@ -244,6 +244,16 @@ function product_name() {
 } // product_name
 
 /**
+ * Default From name for notification emails when notification_from_name is empty
+ * (e.g. "EVX Software notifications" / "Feng Office notifications").
+ *
+ * @return string
+ */
+function notification_from_name_default() {
+	return product_name() . ' notifications';
+} // notification_from_name_default
+
+/**
  * Return product version, wrapper function.
  *
  * @param void
@@ -264,13 +274,13 @@ function product_version_revision() {
 		$revision = assets_revision();
 		if ($revision != "") return $revision;
 	}
-	catch(Exception $e){}
+	catch(Throwable $e){}
 
 	try{
 		$revision = @include ROOT . '/revision.php';
 		return $revision;
 	}
-	catch(Exception $e){}
+	catch(Throwable $e){}
 
 	return "";
 }
@@ -288,19 +298,37 @@ function assets_revision() {
 	if ($revision !== null) return $revision;
 
 	try {
-		$cache_file = ROOT . '/cache/assets_revision.php';
+		// Plain text, not a .php file we include: with opcache.validate_timestamps=0
+		// (common in production) PHP would keep serving the bytecode it first cached for
+		// this path forever, ignoring every later rewrite -- the revision would never
+		// change again until the server restarts. Reading it as data sidesteps opcache
+		// entirely and also means a half-written file (see below) is just an empty or
+		// truncated string, never a ParseError.
+		$cache_file = ROOT . '/cache/assets_revision.txt';
 
 		// Reuse a recently computed value instead of rescanning on every request
 		if (file_exists($cache_file) && (time() - filemtime($cache_file)) < 60) {
-			$cached = include $cache_file;
-			if ($cached) {
+			$cached = trim((string) @file_get_contents($cache_file));
+			if ($cached !== '') {
 				$revision = $cached;
 				return $revision;
 			}
 		}
 
+		$dirs = array(ROOT . '/public/assets/javascript', ROOT . '/public/assets/themes');
+
+		// Plugin assets count too. The layout serves plugins/{name}/public/assets/javascript
+		// /{name}.js and .../css/{name}.css through add_javascript_to_page() / stylesheet_tag(),
+		// which append this very revision — so leaving plugin directories out of the scan meant
+		// editing a plugin's JS or CSS never changed the URL, and every browser kept the stale
+		// copy indefinitely. Not just a development annoyance: a plugin fix shipped to a server
+		// reached nobody who had already loaded the page.
+		foreach (glob(ROOT . '/plugins/*/public/assets', GLOB_ONLYDIR) as $plugin_assets) {
+			$dirs[] = $plugin_assets;
+		}
+
 		$max_mtime = 0;
-		foreach (array(ROOT . '/public/assets/javascript', ROOT . '/public/assets/themes') as $dir) {
+		foreach ($dirs as $dir) {
 			if (!is_dir($dir)) continue;
 			$iterator = new RecursiveIteratorIterator(
 				new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)
@@ -316,11 +344,22 @@ function assets_revision() {
 		$version = trim(@include ROOT . '/version.php');
 		$revision = trim($version . '-' . $max_mtime, '-');
 
-		@file_put_contents($cache_file, '<?php return ' . var_export($revision, true) . ';');
+		// Write to a unique temp file and rename() into place: rename() is atomic, so a
+		// concurrent request reading $cache_file above always sees either the complete old
+		// content or the complete new content, never a half-written one (two requests can
+		// race past the 60-second staleness check at the same time, each recomputing and
+		// writing independently -- there's no lock, by design, since a stale read for one
+		// more request is harmless but blocking on a lock here isn't worth it).
+		$tmp_file = $cache_file . '.' . getmypid() . '.' . uniqid() . '.tmp';
+		if (@file_put_contents($tmp_file, $revision) !== false) {
+			if (!@rename($tmp_file, $cache_file)) {
+				@unlink($tmp_file);
+			}
+		}
 
 		return $revision;
 	}
-	catch(Exception $e) {
+	catch(Throwable $e) {
 		$revision = "";
 		return $revision;
 	}

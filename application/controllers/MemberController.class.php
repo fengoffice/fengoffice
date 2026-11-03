@@ -111,10 +111,23 @@ class MemberController extends ApplicationController {
 				$order = "os.name";
 				break;
 			default:
+				// let a plugin resolve a column only it understands (e.g. a state derived from several
+				// member columns); it answers array('order' => sql, 'order_join_sql' => sql) or nothing
+				$plugin_order = null;
+				Hook::fire('member_listing_order_column', array('order' => $order, 'member_type' => $member_type), $plugin_order);
+				if (is_array($plugin_order) && array_var($plugin_order, 'order', '') != '') {
+					$order = $plugin_order['order'];
+					$order_join_sql = array_var($plugin_order, 'order_join_sql', '');
+					break;
+				}
+
 				// check if order column is a custom property
 				if (str_starts_with($order, "cp_")) {
 					$cp_id = str_replace("cp_", "", $order);
-					
+					// the id comes from the request and goes into the join: digits only, findById() is no check
+					// because MySQL casts '5 AND ...' to 5 and finds the row (0 finds nothing => sort by name)
+					$cp_id = ctype_digit($cp_id) ? (int) $cp_id : 0;
+
 					if ($member_type->getType() == 'dimension_group') {
 						$cp = MemberCustomProperties::instance()->findById($cp_id);
 						if ($cp instanceof MemberCustomProperty) {
@@ -179,6 +192,8 @@ class MemberController extends ApplicationController {
 				} else if (str_starts_with($order, "dimassoc_")) {
 					// check if order column is an associated dimension
 					$assoc_id = str_replace("dimassoc_", "", $order);
+					// digits only, like the custom property id above
+					$assoc_id = ctype_digit($assoc_id) ? (int) $assoc_id : 0;
 					$assoc = DimensionMemberAssociations::instance()->findById($assoc_id);
 					if ($assoc instanceof DimensionMemberAssociation) {
 						if ($assoc->getObjectTypeId() == $member_type->getId()) {
@@ -243,9 +258,8 @@ class MemberController extends ApplicationController {
 				}
 				break;
 		}
-		if (!$order_dir) {
-			$order_dir = 'ASC';
-		}
+		// ASC or DESC only: the direction comes from the request and goes into the ORDER BY
+		$order_dir = strtoupper(trim((string) $order_dir)) == 'DESC' ? 'DESC' : 'ASC';
 		
 		return array('order' => $order, 'order_dir' => $order_dir, 'order_join_sql' => $order_join_sql);
 	}
@@ -345,7 +359,8 @@ class MemberController extends ApplicationController {
 		}
 		if(!empty($filter_members_id) and is_array($filter_members_id)){
 		    foreach($filter_members_id as $key=>$value){
-                $member_association_cond.=" AND mem_pm{$key}.property_member_id  = {$value} ";
+                // association id => member id: both go into the query
+                $member_association_cond.=" AND mem_pm".(int)$key.".property_member_id  = ".(int)$value." ";
             }
         }
 		
@@ -398,21 +413,66 @@ class MemberController extends ApplicationController {
 		return "";
 	}
 	
+	/**
+	 * Adds a join and a condition for each custom property filter of an internal caller.
+	 *
+	 * Each filter is array('id' => custom property id, 'condition' => comparison operator, 'value' => value):
+	 * the id is read as a number, the operator must be one of the comparisons below and the value is
+	 * compared as a number by <, >, <= and >= when it is numeric and as a quoted value otherwise, so a
+	 * filter built from user input cannot add SQL.
+	 *
+	 * @param array $cp_filters
+	 * @param string $SQL_EXTRA_JOINS
+	 * @param string $extra_conditions
+	 * @throws InvalidArgumentException if an operator is not a comparison
+	 */
 	function setCPConditions($cp_filters, &$SQL_EXTRA_JOINS, &$extra_conditions){
-	    foreach($cp_filters as $cp_condition){
-	        $SQL_EXTRA_JOINS .= " INNER JOIN ".TABLE_PREFIX."custom_property_values cpv".$cp_condition['id']." ON mem.object_id = cpv".$cp_condition['id'].".object_id";
-	        
-	        $extra_conditions.= " AND cpv".$cp_condition['id'].".custom_property_id=".$cp_condition['id'];
-	        $extra_conditions.= " AND cpv".$cp_condition['id'].".value" .' '.$cp_condition['condition'] . ' '. $cp_condition['value'];
+	    $operators = array('=', '!=', '<>', '<', '>', '<=', '>=', 'LIKE', 'NOT LIKE');
+	    foreach(array_values($cp_filters) as $i => $cp_condition){
+	        $cp_id = (int) array_var($cp_condition, 'id');
+	        // one alias per filter, not per property: two filters on one property (a range) would repeat it
+	        $alias = "cpv".$cp_id."_".$i;
+	        $operator = strtoupper(trim((string) array_var($cp_condition, 'condition')));
+	        if (!in_array($operator, $operators, true)) {
+	            throw new InvalidArgumentException("Invalid custom property filter operator: $operator");
+	        }
+	        $SQL_EXTRA_JOINS .= " INNER JOIN ".TABLE_PREFIX."custom_property_values ".$alias." ON mem.object_id = ".$alias.".object_id";
+
+	        $extra_conditions.= " AND ".$alias.".custom_property_id=".$cp_id;
+	        // an ordering comparison keeps a number unquoted, so numeric properties order as numbers ('9' > '10'
+	        // as text); =, != and LIKE stay text matches, since as numbers 'abc' = 0 would be true. Anything
+	        // else, or a number a float cannot hold (it would print as INF), is a quoted value
+	        $value = array_var($cp_condition, 'value');
+	        $orders = in_array($operator, array('<', '>', '<=', '>='), true);
+	        $sql_value = $orders && is_numeric($value) && is_finite($value + 0) ? $value + 0 : DB::escape((string) $value);
+	        $extra_conditions.= " AND ".$alias.".value ".$operator." ".$sql_value;
 	    }
 	}
 	
+	/**
+	 * The listing parameters of a request (c=member&a=listing, and advanced_core's listing_grouped): the
+	 * request without the keys that carry SQL fragments or that are put into the query as they come.
+	 * Those are for internal PHP callers only (reports, the API, WebDAV...); from a request they would
+	 * let any logged-in user run SQL. The list UI never sends them.
+	 *
+	 * @param array $request
+	 * @return array
+	 */
+	static function listing_request_parameters($request) {
+		$internal_only = array('extra_conditions', 'extra_join_conditions', 'cp_filters', 'filter_members_id',
+			'sub_type_object', 'join_with_searchable_objects', 'search_string', 'only_allowed_properties');
+		foreach ($internal_only as $key) {
+			unset($request[$key]);
+		}
+		return $request;
+	}
+
 	function listing($parameters = null) { 
 		$return_the_list = true;
-		// if parameters not specified => use the request
+		// if parameters not specified => use the request, without the parameters for internal callers
 		if (is_null($parameters)) {
 			ajx_current("empty");
-			$parameters = $_REQUEST;
+			$parameters = self::listing_request_parameters($_REQUEST);
 			$return_the_list = false;
 		}
 		
@@ -421,8 +481,10 @@ class MemberController extends ApplicationController {
 		$limit = array_var($parameters,'limit', user_config_option('members_per_page', config_option('files_per_page')));
 		$order = array_var($parameters,'sort');
 		$order_dir = array_var($parameters,'dir');
-		$dimension_id = array_var($parameters, 'dim_id');
-		$member_type_id = array_var($parameters, 'type_id');
+		// ids only: findById() still finds the row for '5 OR 1=1' (MySQL casts it to 5), and the type id
+		// reaches SQL as it comes (list totals, listing hooks)
+		$dimension_id = (int) array_var($parameters, 'dim_id');
+		$member_type_id = (int) array_var($parameters, 'type_id');
 		$parent_id = array_var($parameters, 'parent_id');
 		$filter_members_id = array_var($parameters,"filter_members_id");
 		$archived = array_var($parameters,"archived");
@@ -452,6 +514,8 @@ class MemberController extends ApplicationController {
 		}
 		
 		if (!is_numeric($start)) $start = 0;
+		// a whole number from 0: is_numeric() also takes '0.5' and '-1', which break the LIMIT
+		$start = max(0, (int) $start);
 		if (!is_numeric($limit)) $limit = user_config_option('members_per_page', config_option('files_per_page'));
 		$limit = (int) $limit;
 		// Cap only the UI / HTTP request path. Internal callers (WebDAV, API, etc.) may pass higher limits.
@@ -483,11 +547,9 @@ class MemberController extends ApplicationController {
             $parent_member_cond = $this->build_listing_parent_condition($dimension, $parent_id);
         } else {
             if (!is_null($parent_id)) {
-                if(is_array($parent_id)){
-                    $parent_member_cond = "AND mem.parent_member_id IN (".implode(",",$parent_id).")";
-                }else{
-                    $parent_member_cond = "AND mem.parent_member_id IN ({$parent_id})";
-                }
+                // member ids only: the parent comes from the request too
+                $parent_ids = array_map('intval', is_array($parent_id) ? $parent_id : array($parent_id));
+                $parent_member_cond = "AND mem.parent_member_id IN (".implode(",", $parent_ids).")";
             }
         }
 
@@ -519,7 +581,7 @@ class MemberController extends ApplicationController {
                 && $member_type->getType() == 'dimension_object'
                 && !is_null($sub_type_object) && !empty($sub_type_object)) {
                 $object_type_join_sql .= " INNER JOIN ".TABLE_PREFIX."object_subtypes ob_sub_t on ob_sub_t.id=o.object_subtype_id";
-                $object_subtype_cond = " AND ob_sub_t.name like '$sub_type_object' ";
+                $object_subtype_cond = " AND ob_sub_t.name like " . DB::escape($sub_type_object) . " ";
             }
 		}		
 		
@@ -545,7 +607,7 @@ class MemberController extends ApplicationController {
 			if (strpos($search_string, '&') !== false) {
 				$searchable_objects_cond = "AND so.content like " . DB::escape('%'.$search_string.'%');
 			} else {
-				$searchable_objects_cond = "AND MATCH (so.content) AGAINST ('\"$search_string\"' IN BOOLEAN MODE)";
+				$searchable_objects_cond = "AND MATCH (so.content) AGAINST (" . DB::escape('"' . $search_string . '"') . " IN BOOLEAN MODE)";
 			}
 
 			if ($only_allowed_properties) {
@@ -2487,6 +2549,12 @@ class MemberController extends ApplicationController {
 			foreach ($ids as $oid) {
 				/* @var $obj ContentDataObject */
 				$obj = Objects::findObject($oid);
+
+				// invoiced time entries and actual expenses must keep the classification they were invoiced with
+				if ($obj instanceof ContentDataObject && ($invoiced_error = $obj->getInvoicedReclassifyError())) {
+					throw new Exception($invoiced_error);
+				}
+
 				if ($obj instanceof ContentDataObject && $obj->canEdit(logged_user()) && $obj->canAddToMember(logged_user(), $member, active_context())) {
 					// to use when saving the application log
 					$old_content_object = $obj->generateOldContentObjectData();
@@ -2657,16 +2725,30 @@ class MemberController extends ApplicationController {
 					/* @var $obj ContentDataObject */
 					$obj = Objects::findObject($oid);
 					if ($obj instanceof ContentDataObject) {
+						// invoiced time entries and actual expenses must keep the classification they were invoiced with
+						if ($invoiced_error = $obj->getInvoicedReclassifyError()) {
+							throw new Exception($invoiced_error);
+						}
+
 						// to use when saving the application log
 						$old_content_object = $obj->generateOldContentObjectData();
 						
 						$db_res = DB::execute("SELECT group_concat(om.member_id) as old_members FROM ".TABLE_PREFIX."object_members om INNER JOIN ".TABLE_PREFIX."members m ON om.member_id=m.id WHERE m.dimension_id=".$dim_id." AND om.object_id=".$obj->getId());
 						$row = $db_res->fetchRow();
 						if (array_var($row, 'old_members') != "") $from[$obj->getId()] = $row['old_members'];
+
+						// let plugins reject clearing a whole dimension off an object - the classify branch
+						// above has before_classify_additional_verifications for this, this branch had nothing.
+						// Fired before the delete below (not just before addToMembers()), so a plugin checking
+						// the object's current members still sees them - once the delete runs, the dimension
+						// already looks empty and there would be nothing left to protect.
+						$declassify_null = null;
+						Hook::fire('before_declassify_additional_verifications', array('object' => $obj, 'dimension_id' => $dim_id), $declassify_null);
+
 						// remove from previous members
 						ObjectMembers::instance()->delete('`object_id` = ' . $obj->getId() . ' AND `member_id` IN (
 							SELECT `m`.`id` FROM `'.TABLE_PREFIX.'members` `m` WHERE `m`.`dimension_id` = '.$dim_id.')');
-						
+
 						$obj->addToMembers(array());
 						$obj->addToSharingTable();
 						$objects[] = $obj;

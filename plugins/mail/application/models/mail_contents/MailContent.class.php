@@ -581,15 +581,8 @@ class MailContent extends BaseMailContent {
 	 */
 	function canDelete(Contact $user) {
 		$account = $this->getAccount();
-		$members = $this->getMembers();
-		
-		$persons_dim = Dimensions::findByCode('feng_persons');
-		$tmp = array();
-		foreach ($members as $m) {
-			if (!$persons_dim instanceof Dimension || $m->getDimensionId() != $persons_dim->getId()) $tmp[] = $m;
-		}
-		$members = $tmp;
-		
+		$members = $this->getMembersOutsidePersonsDimension();
+
 		if ($account instanceof MailAccount) {
 			// if classified
 			if (count($members) > 0) {
@@ -600,8 +593,67 @@ class MailContent extends BaseMailContent {
 			}
 		}else{
 			// if classified
-			return can_delete($user, $members, $this->getObjectTypeId());			
+			return can_delete($user, $members, $this->getObjectTypeId());
 		}
+	}
+
+	/**
+	 * Members that count as classification. The persons dimension is ignored,
+	 * same as canDelete().
+	 *
+	 * @return array
+	 */
+	function getMembersOutsidePersonsDimension() {
+		$members = $this->getMembers();
+		$persons_dim = Dimensions::findByCode('feng_persons');
+		$outside = array();
+		foreach ($members as $m) {
+			if (!$persons_dim instanceof Dimension || $m->getDimensionId() != $persons_dim->getId()) {
+				$outside[] = $m;
+			}
+		}
+		return $outside;
+	}
+
+	/**
+	 * Why canDelete() refused this email, when the reason is the unclassified-account rule.
+	 * Empty when the refusal is a normal permission check, or when delete is allowed.
+	 *
+	 * @param Contact $user
+	 * @return string
+	 */
+	function getDeleteDeniedMessage(Contact $user) {
+		if ($this->canDelete($user)) {
+			return '';
+		}
+		$account = $this->getAccount();
+		if (!($account instanceof MailAccount)) {
+			return '';
+		}
+		if (count($this->getMembersOutsidePersonsDimension()) > 0) {
+			return '';
+		}
+
+		$owner = $account->getOwner();
+		$owner_name = '';
+		if ($owner instanceof Contact) {
+			$owner_name = trim($owner->getObjectName());
+			if ($owner_name === '') {
+				$owner_name = trim($owner->getFirstName() . ' ' . $owner->getSurname());
+			}
+		}
+		$address = trim($account->getEmailAddress());
+		if ($address === '') {
+			$address = trim($account->getEmail());
+		}
+
+		// Plain text. flash_error() is escaped once in Env::executeAction().
+		return lang(
+			'cannot delete unclassified email',
+			$this->getSubject(),
+			$address,
+			$owner_name
+		);
 	}
 
 	// ---------------------------------------------------

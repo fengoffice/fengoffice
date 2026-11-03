@@ -603,6 +603,7 @@ return array(
   'timeslots' => 'Time entries',
   'cannot add worked time to parent tasks' => 'Cannot add worked time to parent tasks',
   'cannot add time task estimated hours reached' => 'Cannot add time: this task has already reached its estimated hours',
+  'cannot add time task completed' => 'Cannot add time: this task is already completed',
 
   'task timeslots' => 'Task time entries',
   'time timeslots' => 'General time entries',

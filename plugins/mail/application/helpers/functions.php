@@ -511,6 +511,50 @@ function extract_plain_text_from_html(string $html): string {
 }
 
 /**
+ * Short plain snippet for the mail list / conversation peek.
+ * Prefer the HTML body so casing matches the view: html_to_text() used to uppercase
+ * <b>/<strong>, so stored body_plain can show "@JASON" while the body shows "@Jason".
+ * Script/style are stripped before the UTF-8-safe 50k-char cap so a truncated
+ * <style> cannot leak CSS, and preg_replace /u is not fed a split multi-byte sequence.
+ *
+ * @param string $html
+ * @param string $plain
+ * @param int $max_len
+ * @return string
+ */
+function mail_list_preview_text($html, $plain = '', $max_len = 150) {
+	$html = is_string($html) ? $html : '';
+	$plain = is_string($plain) ? $plain : '';
+	$text = '';
+
+	if (trim($html) !== '') {
+		// Drop script/style before truncating. A byte/char cut that splits a
+		// <style> block would leave raw CSS in the snippet after strip_tags().
+		$without_chrome = preg_replace('/<(script|style)\b[^>]*>.*?<\/\1>/is', ' ', $html);
+		if (!is_string($without_chrome)) {
+			$without_chrome = $html;
+		}
+		if (mb_strlen($without_chrome, 'UTF-8') > 50000) {
+			$without_chrome = mb_substr($without_chrome, 0, 50000, 'UTF-8');
+		}
+		$text = html_entity_decode(strip_tags($without_chrome), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+		$collapsed = preg_replace('/\s+/u', ' ', $text);
+		$text = is_string($collapsed) ? trim($collapsed) : '';
+	}
+
+	if ($text === '' && trim($plain) !== '') {
+		$collapsed = preg_replace('/\s+/u', ' ', mail_normalize_plain_body($plain, $html));
+		$text = is_string($collapsed) ? trim($collapsed) : '';
+	}
+
+	if ($max_len > 0 && strlen_utf($text) > $max_len) {
+		$text = substr_utf($text, 0, $max_len) . '...';
+	}
+
+	return $text;
+}
+
+/**
  * MIME part header names that may leak into stored body_plain.
  * Shared by detection and stripping so both stay in sync.
  */

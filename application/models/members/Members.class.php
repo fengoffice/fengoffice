@@ -107,9 +107,19 @@
 		$parent_member_ids = array();
 		
 		$tmp_parent_member_ids = array_filter($members_ids);
+		$queried_member_ids = array();
 		while (count($tmp_parent_member_ids) > 0) {
-		
-			$tmp_parent_member_ids = DB::executeAll("SELECT parent_member_id FROM ".TABLE_PREFIX."members WHERE id IN (".implode(',', $tmp_parent_member_ids).")");
+			$to_query = array();
+			foreach ($tmp_parent_member_ids as $member_id) {
+				$member_id = (int)$member_id;
+				if ($member_id > 0 && !isset($queried_member_ids[$member_id])) {
+					$queried_member_ids[$member_id] = true;
+					$to_query[] = $member_id;
+				}
+			}
+			if (count($to_query) == 0) break;
+
+			$tmp_parent_member_ids = DB::executeAll("SELECT parent_member_id FROM ".TABLE_PREFIX."members WHERE id IN (".implode(',', $to_query).")");
 			$tmp_parent_member_ids = array_filter(array_flat($tmp_parent_member_ids));
 		
 			$parent_member_ids = array_unique(array_merge($parent_member_ids, $tmp_parent_member_ids));
@@ -123,6 +133,49 @@
 			}
 			return $parent_members;
 		}
+	}
+
+	/**
+	 * Returns id => parent_member_id for the given members and every ancestor.
+	 * Used to walk parent chains without one query per member.
+	 *
+	 * @param array $members_ids
+	 * @return array
+	 */
+	static function getParentMemberIdMap($members_ids) {
+		$parent_of = array();
+		$tmp = array();
+		if (is_array($members_ids)) {
+			foreach ($members_ids as $member_id) {
+				$member_id = (int)$member_id;
+				if ($member_id > 0) $tmp[] = $member_id;
+			}
+		}
+		$queried_member_ids = array();
+		while (count($tmp) > 0) {
+			$to_query = array();
+			foreach ($tmp as $member_id) {
+				$member_id = (int)$member_id;
+				if ($member_id > 0 && !isset($queried_member_ids[$member_id])) {
+					$queried_member_ids[$member_id] = true;
+					$to_query[] = $member_id;
+				}
+			}
+			if (count($to_query) == 0) break;
+
+			$rows = DB::executeAll("SELECT id, parent_member_id FROM ".TABLE_PREFIX."members WHERE id IN (".implode(',', $to_query).")");
+			$tmp = array();
+			if (!is_array($rows)) break;
+			foreach ($rows as $row) {
+				$id = (int)$row['id'];
+				$parent_id = (int)$row['parent_member_id'];
+				$parent_of[$id] = $parent_id;
+				if ($parent_id > 0 && !isset($queried_member_ids[$parent_id])) {
+					$tmp[] = $parent_id;
+				}
+			}
+		}
+		return $parent_of;
 	}
 	
 

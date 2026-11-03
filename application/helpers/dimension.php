@@ -179,9 +179,22 @@ function render_member_selectors($content_object_type_id, $genid = null, $select
 			$component_id = "$genid-member-selectors-panel-$content_object_type_id";
 			$object_is_new = is_null($selected_members);
 			
+			// Let plugins adjust $options (e.g. disabled_dimension_ids, extra_options, html_help_icon)
+			// before it gets read into the plain variables below - this is the single choke point every
+			// caller goes through: the task/file/event forms calling this directly, and plugins such as
+			// advanced_core's property groups that render one dimension at a time (see 'only_dimension_id'
+			// above) through their own callers.
+			Hook::fire('before_render_member_selectors', array(
+				'content_object_type_id' => $content_object_type_id,
+				'object' => array_var($options, 'object'),
+				'selected_member_ids' => $selected_member_ids,
+				'dimensions' => $dimensions,
+				'genid' => $genid,
+			), $options);
+
 			$listeners = array_var($options, 'listeners', array());
 			$allowed_member_type_ids = array_var($options, 'allowedMemberTypes', null);
-			
+
 			if (isset($options['label'])) $label = $options['label'];
 			$html_help_icon = array_var($options, 'html_help_icon', '');
 
@@ -192,13 +205,13 @@ function render_member_selectors($content_object_type_id, $genid = null, $select
 					$initial_selected_members = Members::instance()->findAll(array('conditions' => 'id IN ('.implode(',', $selected_context_member_ids).')'));
 				}
 			}
-			
+
 			$tmp = array();
 			foreach ($initial_selected_members as $ism) {
 				if ($ism->getDimension()->getIsManageable()) $tmp[] = $ism;
 			}
 			$initial_selected_members = $tmp;
-			
+
 			// Render view
 			include get_template_path("components/multiple_dimension_selector", "dimension");
 			

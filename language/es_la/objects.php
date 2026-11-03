@@ -182,6 +182,7 @@ return array(
     'log read mail' => 'El usuario ha accedido al correo',
     'log read event' => 'El usuario ha accedido al evento',
     'log read weblink' => 'El usuario ha accedido al vínculo web',
+    'log read report' => 'El usuario ha accedido al reporte',
     'x users' => '{0} usuarios {1}',
     'warning file extension type' => "Advertencia: está a punto de guardar un documento con extensión de archivo diferente al guardado previamente",
 );

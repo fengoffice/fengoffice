@@ -61,4 +61,6 @@
 	'emails display lines' => 'Display',
 	'emails general settings' => 'General settings',
 	'emails widget settings' => 'Widget settings',
+
+	'cannot delete unclassified email' => 'You can\'t delete {0} because this email is not classified. Only the owner of the account {1} ({2}), or a user allowed to edit that account, can delete an unclassified email.',
 );

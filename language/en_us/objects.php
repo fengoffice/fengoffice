@@ -183,6 +183,7 @@ return array(
     'log read mail' => 'The user has accessed the mail',
     'log read event' => 'The user has accessed the event',
     'log read weblink' => 'The user has accessed the link',
+    'log read report' => 'The user has accessed the report',
     'x users' => "{0} users{1}",
     'warning file extension type' => "Warning: you are about to save a document with a different file extension from the previous one",
 

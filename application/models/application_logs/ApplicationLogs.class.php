@@ -201,23 +201,43 @@ class ApplicationLogs extends BaseApplicationLogs {
 		return in_array($action, $valid_actions);
 	} // isValidAction
 	
+	/**
+	 * Return the condition that selects the logs of an object and of its comments
+	 *
+	 * The comment ids are resolved first and written as a literal id list: an `OR rel_object_id IN (SELECT ...)`
+	 * makes MariaDB ignore the `object` index and scan the whole application_logs table.
+	 *
+	 * @param ApplicationDataObject $object
+	 * @return string
+	 */
+	static function getObjectLogsTargetCondition($object) {
+		$ids = array((int) $object->getId());
+		$comment_ids = Comments::instance()->findAll(array('id' => true, 'conditions' => '`rel_object_id` = ' . (int) $object->getId()));
+		if (is_array($comment_ids)) {
+			foreach ($comment_ids as $comment_id) {
+				$ids[] = (int) $comment_id;
+			}
+		}
+		return '`rel_object_id` IN (' . implode(',', $ids) . ')';
+	} // getObjectLogsTargetCondition
+
+	/**
+	 * Return the number of entries related to specific object, using the same conditions as getObjectLogs()
+	 *
+	 * @param ApplicationDataObject $object
+	 * @param boolean $include_private
+	 * @param boolean $include_silent
+	 * @param string $extra_conditions
+	 * @return integer
+	 */
 	static function countObjectLogs($object, $include_private = false, $include_silent = false, $extra_conditions="") {
 		$private_filter = $include_private ? '1' : '0';
 		$silent_filter = $include_silent ? '1' : '0';
-		
-		if ($object instanceof Contact && $object->isUser()){
-			
-			$userCond = " AND `taken_by_id` = " . $object->getId();
-			
-			return self::instance()->count('`is_private` <= '.$private_filter.' AND `is_silent` <= '.$silent_filter.' '.$userCond. $extra_conditions);
-			
-		} else {
-			
-			return self::instance()->count('`is_private` <= '.$private_filter.' AND `is_silent` <= '.$silent_filter.' AND 
-				(`rel_object_id` = ('.$object->getId().') OR `rel_object_id` IN (SELECT com.object_id FROM '.TABLE_PREFIX.'comments com WHERE com.rel_object_id='.$object->getId().' )) 
-				' . $extra_conditions
-			);
-		}
+
+		// users are counted like any other object, getObjectLogs() no longer lists the logs taken by the user
+		return self::instance()->count('`is_private` <= '.$private_filter.' AND `is_silent` <= '.$silent_filter.' AND '.
+			self::getObjectLogsTargetCondition($object) . $extra_conditions
+		);
 	}
 
 	/**
@@ -263,15 +283,9 @@ class ApplicationLogs extends BaseApplicationLogs {
 		} else {
 			-------------------------------------------- */
 	
-			$comment_ids = Comments::instance()->findAll(array('id'=>true, 'conditions'=>'rel_object_id = '.$object->getId()));
-			$comments_conditions = "";
-			if (is_array($comment_ids) && count($comment_ids) > 0) {
-				$comments_conditions = "OR `rel_object_id` IN (".implode(',', $comment_ids).")";
-			}
 			$logs = self::instance()->findAll(array(
-				'conditions' => array('`is_private` <= ? AND `is_silent` <= ? AND 
-					(`rel_object_id` = (?) '.$comments_conditions.') 
-					'.$extra_conditions, $private_filter, $silent_filter, $object->getId()),
+				'conditions' => array('`is_private` <= ? AND `is_silent` <= ? AND '.
+					self::getObjectLogsTargetCondition($object).$extra_conditions, $private_filter, $silent_filter),
 				'order' => '`created_on` DESC',
 				'limit' => $limit,
 				'offset' => $offset,
@@ -323,7 +337,15 @@ class ApplicationLogs extends BaseApplicationLogs {
 		$options = explode(",",user_config_option("filters_dashboard",null,null,true));
 		
 		$excluded_object_type_ids = array($temp_task_ot->getId());
-		
+
+		// report logs are kept for auditing only, they are not shown as activity
+		foreach (array('report', 'report_category') as $audit_only_type_name) {
+			$audit_only_ot = ObjectTypes::findByName($audit_only_type_name);
+			if ($audit_only_ot instanceof ObjectType) {
+				$excluded_object_type_ids[] = $audit_only_ot->getId();
+			}
+		}
+
 		$extra_conditions = "AND action NOT IN ('login','logout','subscribe') AND al.created_by_id > '0'";
 		if($options[1] == 0){//do not show timeslots
 			$excluded_object_type_ids[] = $timeslot_ot->getId();

@@ -562,7 +562,12 @@ class html2text
                 return "\n";
             case 'b':
             case 'strong':
-                return $this->toupper($matches[3]);
+                // Keep original case. Uppercasing bold was a lynx-style convention; it made
+                // mail-list snippets disagree with the HTML body (@Jason → @JASON) and also
+                // affected every html_to_text() caller (outgoing body_plain, newsletter
+                // text/plain). Those MIME parts now keep mixed case instead of using
+                // uppercase as emphasis. Already-stored body_plain is unchanged.
+                return $matches[3];
             case 'th':
                 return $this->toupper("\t\t" . $matches[3] . "\n");
             case 'h':

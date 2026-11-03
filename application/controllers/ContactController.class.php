@@ -1673,9 +1673,13 @@ class ContactController extends ApplicationController
 					$member_ids_to_add = array_merge($member_ids_to_add, $no_perm_members_ids);
 				}
 
-				//if (count($member_ids_to_add) > 0) {
-				$object_controller->add_to_members($contact, $member_ids_to_add);
-				//}
+				// User forms skip permission dimensions; contact forms post every dimension.
+				// Keep permission-dimension members only for users, and skip the rewrite when nothing changed.
+				$classification_unchanged = false;
+				$member_ids_to_add = $this->prepare_contact_member_ids_for_save($contact, $member_ids_to_add, $classification_unchanged);
+				if (!$classification_unchanged) {
+					$object_controller->add_to_members($contact, $member_ids_to_add);
+				}
 
 				if ($newCompany) $object_controller->add_to_members($company, $member_ids);
 				$object_controller->link_to_new_object($contact);
@@ -1738,7 +1742,14 @@ class ContactController extends ApplicationController
 
 				// save user permissions
 				if ($user && $contact->canUpdatePermissions(logged_user())) {
-					save_user_permissions_background(logged_user(), $contact->getPermissionGroupId(), $contact->isGuest());
+					// A prior save for this user is still being applied in the background - the
+					// permissions form was never rendered (see system_permissions.php), so submitting
+					// it now would wipe the user's permissions with an empty payload. Skip it.
+					if (is_user_permissions_saving($contact->getPermissionGroupId())) {
+						flash_error(lang('permissions saving in background'));
+					} else {
+						save_user_permissions_background(logged_user(), $contact->getPermissionGroupId(), $contact->isGuest());
+					}
 				}
 
 				if (array_var($contact_data, 'isNewCompany') == 'true' && is_array(array_var($_POST, 'company'))) {
@@ -1765,6 +1776,82 @@ class ContactController extends ApplicationController
 			} // try
 		} // if
 	} // edit
+
+	/**
+	 * Builds the member id list to save on contact edit, and sets $unchanged when
+	 * that list is already stored.
+	 *
+	 * User forms skip dimensions that define permissions, so those members are kept.
+	 * Regular contact forms post every dimension; posted ids are used as-is so a
+	 * project/workspace can be removed or replaced.
+	 *
+	 * @param Contact $contact
+	 * @param array $posted_member_ids
+	 * @param bool $unchanged
+	 * @return array
+	 */
+	private function prepare_contact_member_ids_for_save($contact, $posted_member_ids, &$unchanged) {
+		$unchanged = false;
+		if (!is_array($posted_member_ids)) {
+			$posted_member_ids = array();
+		}
+		$clean_posted = array();
+		foreach ($posted_member_ids as $mid) {
+			if (is_numeric($mid) && (int)$mid > 0) {
+				$clean_posted[(int)$mid] = true;
+			}
+		}
+		$posted_member_ids = array_keys($clean_posted);
+
+		if (!$contact instanceof Contact || !$contact->getId()) {
+			return $posted_member_ids;
+		}
+
+		$current_ids = $contact->getMemberIds();
+		if (!is_array($current_ids)) {
+			$current_ids = array();
+		}
+		$current_set = array();
+		foreach ($current_ids as $mid) {
+			if (is_numeric($mid) && (int)$mid > 0) {
+				$current_set[(int)$mid] = true;
+			}
+		}
+
+		$final = $clean_posted;
+		if ($contact->isUser() && count($current_set) > 0) {
+			$all_ids = array_keys($current_set + $clean_posted);
+			$defines_permissions = array();
+			if (count($all_ids) > 0) {
+				$rows = DB::executeAll("SELECT m.id, d.defines_permissions
+					FROM " . TABLE_PREFIX . "members m
+					INNER JOIN " . TABLE_PREFIX . "dimensions d ON d.id = m.dimension_id
+					WHERE m.id IN (" . implode(',', $all_ids) . ")");
+				if (is_array($rows)) {
+					foreach ($rows as $row) {
+						$defines_permissions[(int)$row['id']] = (int)$row['defines_permissions'];
+					}
+				}
+			}
+			foreach ($current_set as $id => $unused) {
+				if (!empty($defines_permissions[$id])) {
+					$final[$id] = true;
+				}
+			}
+		}
+
+		$unchanged = (count($final) == count($current_set));
+		if ($unchanged) {
+			foreach ($final as $id => $unused) {
+				if (!isset($current_set[$id])) {
+					$unchanged = false;
+					break;
+				}
+			}
+		}
+
+		return array_keys($final);
+	}
 
 	function get_contact_data_from_contact($contact)
 	{

@@ -483,9 +483,16 @@ class AccountController extends ApplicationController {
 				
 				DB::commit();
 				$do_rollback = false;
-				save_user_permissions_background(logged_user(), $pg_id, $user->isGuest());
-				
-				flash_success(lang('success user permissions updated'));
+
+				// A prior save for this user is still being applied in the background - the
+				// permissions form was never rendered (see system_permissions.php), so submitting it
+				// now would wipe the user's permissions with an empty payload. Skip it.
+				if (is_user_permissions_saving($pg_id)) {
+					flash_error(lang('permissions saving in background'));
+				} else {
+					save_user_permissions_background(logged_user(), $pg_id, $user->isGuest());
+					flash_success(lang('success user permissions updated'));
+				}
 				ajx_current("back");
 			} catch(Exception $e) {
 				if ($do_rollback) DB::rollback();

@@ -1700,7 +1700,8 @@ class MailController extends ApplicationController {
 		}
 
 		if (!$email->canDelete(logged_user())){
-			flash_error(lang('no access permissions'));
+			$reason = $email->getDeleteDeniedMessage(logged_user());
+			flash_error($reason !== '' ? $reason : lang('no access permissions'));
 			ajx_current("empty");
 			return;
 		}
@@ -3366,11 +3367,8 @@ private function getEmails(
 
 
 	private function getMailProperties($msg, $i=0) {
-		$text = $msg->getTextBody();
-		// plain body is already converted to UTF-8 (when mail was saved)
-		if (strlen_utf($text) > 150) {
-			$text = substr_utf($text, 0, 150) . "...";
-		}
+		Env::useHelper('functions', 'mail');
+		$text = mail_list_preview_text($msg->getBodyHtml(), $msg->getBodyPlain(), 150);
 
 		$show_as_conv = user_config_option('show_emails_as_conversations');
 		if ($show_as_conv) {
@@ -3457,6 +3455,8 @@ private function getEmails(
 		switch ($action){
 			case "delete":
 				$err = 0; $succ = 0;
+				$explained = 0;
+				$denied_messages = array();
 				for($i = 0; $i < count($attributes["ids"]); $i++){
 					$id = $attributes["ids"][$i];
 					$type = $attributes["types"][$i];
@@ -3486,10 +3486,22 @@ private function getEmails(
 										}
 									} else {
 										$err++;
+										$reason = $email->getDeleteDeniedMessage(logged_user());
+										if ($reason !== '') {
+											$denied_messages[$reason] = true;
+											$explained++;
+										}
 									}
 								}
 							} else {
 								$err++;
+								if ($email instanceof MailContent) {
+									$reason = $email->getDeleteDeniedMessage(logged_user());
+									if ($reason !== '') {
+										$denied_messages[$reason] = true;
+										$explained++;
+									}
+								}
 							}
 							break;
 
@@ -3500,7 +3512,12 @@ private function getEmails(
 				} // for
 				if ($err > 0) {
 					$resultCode = 2;
-					$resultMessage = lang("error delete objects", $err) . "<br />" . ($succ > 0 ? lang("success delete objects", $succ) : "");
+					if ($explained == $err && count($denied_messages) > 0 && $succ == 0) {
+						$resultMessage = implode("\n", array_keys($denied_messages));
+					} else {
+						$detail = count($denied_messages) ? "\n" . implode("\n", array_keys($denied_messages)) : "";
+						$resultMessage = lang("error delete objects", $err) . $detail . ($succ > 0 ? "\n" . lang("success delete objects", $succ) : "");
+					}
 				} else {
 					$resultMessage = lang("success delete objects", $succ);
 				}
@@ -3820,9 +3837,9 @@ private function getEmails(
 
 		$info = array();
 		$mails = MailContents::getMailsFromConversation($email);
+		Env::useHelper('functions', 'mail');
 		foreach ($mails as $mail) {
-			$text = $mail->getTextBody();
-			if (strlen_utf($text) > 80) $text = substr_utf($text, 0, 80) . "...";
+			$text = mail_list_preview_text($mail->getBodyHtml(), $mail->getBodyPlain(), 80);
 			$state = $mail->getState();
 			$show_user_icon = false;
 			if ($state == 1 || $state == 3 || $state == 5) {

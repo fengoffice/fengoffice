@@ -796,7 +796,7 @@ function format_custom_property_value_for_display_name($cp, $value) {
 				if ($cp->getType() == 'image' && $cp_val instanceof CustomPropertyValue) {
 					// if raw_data=true then return the json value as it is in the db, else render the feng component
 					if (!$raw_data) {
-						$formatted = render_image_custom_property_value("", $cp, $cp_val->getValue(), "list");
+						$formatted = render_image_custom_property_value(gen_id(), $cp, $cp_val->getValue(), "list");
 						$cp_val->setValue($formatted);
 					}
 				}
@@ -804,7 +804,7 @@ function format_custom_property_value_for_display_name($cp, $value) {
 				if ($cp->getType() == 'object_link' && $cp_val instanceof CustomPropertyValue) {
 					// if raw_data=true then return the json value as it is in the db, else render the feng component
 					if (!$raw_data) {
-						$formatted = render_object_link_custom_property_value("", $cp, $cp_val->getValue(), "list");
+						$formatted = render_object_link_custom_property_value(gen_id(), $cp, $cp_val->getValue(), "list");
 						$cp_val->setValue($formatted);
 					}
 				}
@@ -888,7 +888,7 @@ function format_custom_property_value_for_display_name($cp, $value) {
 				if ($cp_val instanceof MemberCustomPropertyValue) {
 					// if raw_data=true then return the json value as it is in the db, else render the feng component
 					if (!$raw_data) {
-						$formatted .= render_image_custom_property_value("", $cp, $cp_val->getValue(), "list");
+						$formatted .= render_image_custom_property_value(gen_id(), $cp, $cp_val->getValue(), "list");
 					}
 				}
 			}
@@ -900,7 +900,7 @@ function format_custom_property_value_for_display_name($cp, $value) {
 				if ($cp_val instanceof MemberCustomPropertyValue) {
 					// if raw_data=true then return the json value as it is in the db, else render the feng component
 					if (!$raw_data) {
-						$formatted .= render_object_link_custom_property_value("", $cp, $cp_val->getValue(), "list");
+						$formatted .= render_object_link_custom_property_value(gen_id(), $cp, $cp_val->getValue(), "list");
 					}
 				}
 			}

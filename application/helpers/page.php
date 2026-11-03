@@ -187,6 +187,38 @@ function stylesheet_tag($href, $attributes = null) {
 } // stylesheet_tag
 
 /**
+ * Render one stylesheet_tag() per file that website.css pulls in via plain CSS
+ * @import. A browser never adds our ?rev= to an @import'd URL (it's just a raw
+ * relative path inside the CSS, not something PHP touches), so those files kept
+ * being served from cache indefinitely across deploys/edits, unlike every other
+ * asset. Reusing stylesheet_tag() per file fixes that the same way the compressed
+ * ogmin.css path already works (its own URL does carry ?rev=).
+ *
+ * Falls back to a single stylesheet_tag('website.css') (the old, stale-prone
+ * behavior) if website.css can't be read or parsed, so this never breaks the page.
+ *
+ * @return string
+ */
+function render_website_stylesheets() {
+	$theme = function_exists('config_option') ? config_option('theme') : '';
+	if (trim($theme) == '') $theme = DEFAULT_THEME;
+	$prefix = get_assets_prefix();
+
+	$css_file = ROOT . '/' . PUBLIC_FOLDER . "/assets/{$prefix}themes/$theme/stylesheets/website.css";
+	$contents = @file_get_contents($css_file);
+
+	if ($contents === false || !preg_match_all('/@import\s+(?:url\()?[\'"]([^\'"]+)[\'"]\)?\s*;/i', $contents, $matches)) {
+		return stylesheet_tag('website.css');
+	}
+
+	$tags = '';
+	foreach ($matches[1] as $imported_file) {
+		$tags .= stylesheet_tag($imported_file) . "\n";
+	}
+	return $tags;
+} // render_website_stylesheets
+
+/**
  * Render style tag inside optional conditional comment
  *
  * @access public

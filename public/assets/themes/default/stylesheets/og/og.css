@@ -1220,6 +1220,9 @@ div.chip[class*="_colors"] {
 	padding: .75rem;
     vertical-align: top;
 }
+.adminMainBlock table.date-picker td {
+	padding: 0;
+}
 .adminMainBlock table th.center {
 	text-align: center;
 }

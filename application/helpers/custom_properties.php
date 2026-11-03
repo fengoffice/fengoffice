@@ -714,6 +714,28 @@ function render_large_text_custom_property_field($custom_property, $configs) {
 	return $html;
 }
 
+/**
+ * Ext DateField listeners that recalculate dependent calculated custom properties.
+ *
+ * @param array $configs
+ * @param array $listeners
+ * @return array
+ */
+function calculated_cp_date_field_change_listeners($configs, $listeners) {
+	if (!is_array($listeners)) {
+		$listeners = array();
+	}
+	$genid = addslashes(array_var($configs, 'genid'));
+	$fn = "function(field){ if (typeof og != 'undefined' && og.calculated_custom_properties) { og.calculated_custom_properties.recalculate_dependant_custom_properties('" . $genid . "', field); } }";
+	// Only recalc on keyup when the typed value is empty or a complete date, so
+	// partial typing does not wipe the calculated field.
+	$keyup_fn = "function(field){ if (typeof og == 'undefined' || !og.calculated_custom_properties || !field) { return; } if (field._cpKeyupTimer) { clearTimeout(field._cpKeyupTimer); } field._cpKeyupTimer = setTimeout(function(){ var raw = (typeof field.getRawValue == 'function') ? String(field.getRawValue() || '').trim() : ''; if (raw && typeof field.parseDate == 'function' && !field.parseDate(raw)) { return; } og.calculated_custom_properties.recalculate_dependant_custom_properties('" . $genid . "', field); }, 250); }";
+	$listeners['change'] = $fn;
+	$listeners['select'] = $fn;
+	$listeners['keyup'] = $keyup_fn;
+	return $listeners;
+}
+
 function render_date_custom_property_field($custom_property, $configs) {
 
 	if ($custom_property->getIsMultipleValues()) {
@@ -727,12 +749,15 @@ function render_date_custom_property_field($custom_property, $configs) {
 		
 		$disabled = (array_var($configs, 'property_perm') == 'view');
 
-		$listeners = null;
+		$listeners = array();
 		if (isset($configs['warning_msg']) && trim($configs['warning_msg']) != '') {
 			$listeners = array(
 				"focus" => "function(picker){ og.show_cp_generic_warning(picker); }",
 				"blur" => "function(picker){ og.hide_cp_generic_warning(picker); }",
 			);
+		}
+		if (Plugins::instance()->isActivePlugin('advanced_core')) {
+			$listeners = calculated_cp_date_field_change_listeners($configs, $listeners);
 		}
 
 		$html = pick_date_widget2($configs['name'], $cp_date_value, $configs['genid'], null, null, $configs['genid'] . 'cp' . $custom_property->getId(), $listeners, $disabled);
@@ -754,18 +779,21 @@ function render_datetime_custom_property_field($custom_property, $configs) {
 		
 		$disabled = (array_var($configs, 'property_perm') == 'view');
 
-		$listeners = null;
+		$listeners = array();
 		if (isset($configs['warning_msg']) && trim($configs['warning_msg']) != '') {
 			$listeners = array(
 				"focus" => "function(picker){ og.show_cp_date_warning(picker); }",
 				"blur" => "function(picker){ og.hide_cp_date_warning(picker); }",
 			);
 		}
+		if (Plugins::instance()->isActivePlugin('advanced_core')) {
+			$listeners = calculated_cp_date_field_change_listeners($configs, $listeners);
+		}
 
 		$html = '<div class="datetime"><div class="inner-row">' . pick_date_widget2($configs['name'], $cp_date_value, $configs['genid'], null, null, $configs['genid'] . 'cp' . $custom_property->getId(), $listeners, $disabled);
 		
 		$i_name = str_replace('['.$custom_property->getId().']', '[time]['.$custom_property->getId().']', $configs['name']);
-		$html .= pick_time_widget2($i_name, $cp_date_value, $configs['genid'], null, null, $configs['genid'] . 'cp' . $custom_property->getId().'_time', null, $disabled) . '</div></div><div class="clear"></div>';
+		$html .= pick_time_widget2($i_name, $cp_date_value, $configs['genid'], null, null, $configs['genid'] . 'cp' . $custom_property->getId().'_time', $listeners, $disabled) . '</div></div><div class="clear"></div>';
 		
 	}
 

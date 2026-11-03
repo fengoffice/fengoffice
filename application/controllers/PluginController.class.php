@@ -329,6 +329,15 @@ class PluginController extends ApplicationController {
 		if ($this->check_installed_and_activated('advanced_billing')) {
 			Env::useHelper('update_script_functions', 'advanced_billing');
 			add_fixed_fee_and_eaned_value_columns_to_task_table();
+			// other plugins' updates (e.g. invoice_payment_receipts 3->4) save member totals and tasks
+			// with every financial column, and may run before the advanced_billing update adds them
+			add_current_financial_columns();
+		}
+
+		// installs made from an old income schema lack tables that only an earlier update created
+		if ($this->check_installed_and_activated('income')) {
+			Env::useHelper('update_script_functions', 'income');
+			create_income_tables_missing_from_old_installs();
 		}
 
 		// with object_subtypes active, every dimension association lookup filters on
@@ -337,6 +346,9 @@ class PluginController extends ApplicationController {
 		if ($this->check_installed_and_activated('object_subtypes')) {
 			Env::useHelper('update_script_functions', 'object_subtypes');
 			add_object_subtype_columns_to_associations();
+			// the PropertyGroupProperty model declares these columns while object_subtypes is active,
+			// even with advanced_core disabled (its data changes still run)
+			add_in_options_columns_to_property_group_properties();
 		}
 
 	}
